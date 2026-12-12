@@ -54,13 +54,14 @@ public struct Pack: Codable, Hashable, Identifiable, Sendable {
         }
     }
 
-    /// "30 min", "5 km", "3 rounds · 5 moves · ~12 min", "6 exercises".
+    /// "30 min", "5 km", "3 rounds · 5 moves · ~12 min", "6 exercises"; a cardio pack with no goal says what it
+    /// records.
     public var summary: String {
         switch kind {
         case .cardio:
             if let goalKm { return "\(Format.weight(goalKm)) km" }
             if let goalMinutes { return "\(goalMinutes) min" }
-            return activity?.name ?? "Cardio"
+            return activity?.records ?? "Cardio"
         case .intervals:
             guard let intervals, !intervals.moves.isEmpty else { return "No moves yet" }
             let rounds = intervals.rounds == 1 ? "1 round" : "\(intervals.rounds) rounds"
@@ -116,6 +117,16 @@ public enum CardioActivity: String, Codable, Sendable, CaseIterable, Identifiabl
     }
 
     public var isRun: Bool { self == .outdoorRun || self == .indoorRun }
+    /// What a session of it keeps, for a pack with no goal.
+    public var records: String {
+        switch self {
+        case .outdoorRun: "Distance and route"
+        case .indoorRun: "Treadmill"
+        case .indoorCycle, .elliptical: "Time and heart rate"
+        case .stairMaster: "Time and floors"
+        }
+    }
+
     /// The watch measures distance for runs; a gym bike or cross-trainer gives it none without a sensor.
     public var tracksDistance: Bool { isRun }
     public var tracksFloors: Bool { self == .stairMaster }

@@ -1,0 +1,84 @@
+#if DEBUG
+import SwiftUI
+import RepCoachCore
+
+/// Screenshots of the pack screens: `-demo YES -day monday -samplePacks YES -screen pack-run`.
+extension ScreenScript {
+    static func runPack(today: TodayModel, workout: WorkoutModel, packs: PackWorkoutModel,
+                        path: Binding<[TodayView.Route]>, choosingOther: Binding<Bool>) {
+        guard let screen = LaunchOptions.screen else { return }
+        func open(_ pack: Pack) {
+            packs.open(pack)
+            path.wrappedValue = [.pack]
+        }
+        func quick(_ activity: CardioActivity) -> Pack {
+            Pack(id: "quick-\(activity.rawValue)", name: activity.name, kind: .cardio, activity: activity)
+        }
+        /// A run under way: fourteen minutes and 1.9 km in.
+        func startRun(_ pack: Pack, seconds: TimeInterval = 852, distance: Double? = 1940, floors: Int? = nil) {
+            open(pack)
+            packs.start()
+            packs.health.pretendRunning(heartRate: 131, minutes: seconds / 60)
+            packs.health.pretendCovered(distance: distance, floors: floors)
+            packs.debugRun(seconds: seconds)
+        }
+        /// An interval workout on the first step of `phase` (with `left` of it to go).
+        func startIntervals(_ pack: Pack, phase: IntervalStep.Phase, left: TimeInterval? = nil) {
+            open(pack)
+            packs.start()
+            packs.health.pretendRunning(heartRate: 148, minutes: 3)
+            if let index = packs.steps.firstIndex(where: { $0.phase == phase }) {
+                packs.debugRun(seconds: 190, step: index, left: left)
+            }
+        }
+        let run = today.packs.first { $0.kind == .cardio }
+        let hiit = Pack.starters[1], core = Pack.starters[0]
+        switch screen {
+        case "own-pack":
+            if let own = today.packs.first(where: { $0.kind == .strength && !$0.isMain }) { today.selectPack(own.id) }
+        case "own-set":
+            if let own = today.packs.first(where: { $0.kind == .strength && !$0.isMain }) {
+                today.selectPack(own.id)
+                if let first = today.queue.upNext.first {
+                    workout.open(first)
+                    path.wrappedValue = [.workout]
+                }
+            }
+        case "other":
+            choosingOther.wrappedValue = true
+        case "pack-ready":
+            if let run { open(run) }
+        case "pack-ready-hiit":
+            open(hiit)
+        case "pack-run", "pack-controls":
+            if let run { startRun(run) }
+        case "pack-cycle":
+            startRun(quick(.indoorCycle), distance: nil)
+        case "pack-stairs":
+            startRun(quick(.stairMaster), distance: nil, floors: 34)
+        case "pack-work":
+            startIntervals(hiit, phase: .work, left: 18)
+        case "pack-rest":
+            startIntervals(hiit, phase: .rest, left: 21)
+        case "pack-reps":
+            startIntervals(core, phase: .work)
+        case "pack-summary", "pack-effort":
+            if let run {
+                startRun(run, seconds: 1878, distance: 5200)
+                Task {
+                    await packs.finish()
+                    packs.health.pretendStopped()
+                    if screen == "pack-summary" {
+                        try? await Task.sleep(for: .seconds(1))
+                        packs.saveEffort(4)
+                        // As Save does: the sheet goes, and its dismissal brings up the summary.
+                        packs.effortPrompt = nil
+                    }
+                }
+            }
+        default:
+            break
+        }
+    }
+}
+#endif

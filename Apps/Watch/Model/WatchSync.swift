@@ -226,7 +226,10 @@ final class WatchSync: NSObject {
     fileprivate func restored(_ payload: SessionPayload) {
         guard !discardedIds.contains(payload.id.uuidString) else { return }
         do {
-            if let local = try today.recorder.session(for: payload.dayKey, on: payload.date), local.id != payload.id {
+            // Two runs in a day are two sessions; only a list of exercises is kept as one per day and pack.
+            let list = payload.packKind == nil || payload.packKind == Pack.Kind.strength.rawValue
+            if list, let local = try today.recorder.session(for: payload.dayKey, on: payload.date, pack: payload.packId),
+               local.id != payload.id {
                 // The day was started again here before the copy arrived: keep one session for it. The copy's
                 // items join the watch's session, and the phone drops the copy, which that session replaces.
                 try payload.merge(into: local, context: today.context)

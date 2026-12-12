@@ -52,8 +52,8 @@ targets:
           UIImageName: Mark
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        NSHealthShareUsageDescription: SpotMe reads your heart rate from strength workouts.
-        NSHealthUpdateUsageDescription: SpotMe saves your strength workouts to Health.
+        NSHealthShareUsageDescription: SpotMe reads your heart rate from your workouts.
+        NSHealthUpdateUsageDescription: SpotMe saves your workouts to Health.
     entitlements:
       path: Apps/iOS/RepCoach.entitlements
       properties:
@@ -85,8 +85,11 @@ targets:
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.yeshu.RepCoach
         WKBackgroundModes: [workout-processing]
-        NSHealthShareUsageDescription: SpotMe reads your heart rate during strength workouts.
-        NSHealthUpdateUsageDescription: SpotMe saves your strength workouts to Health.
+        # The GPS route of an outdoor run, with the wrist down.
+        UIBackgroundModes: [location]
+        NSHealthShareUsageDescription: SpotMe reads your heart rate, distance and floors during your workouts.
+        NSHealthUpdateUsageDescription: SpotMe saves your workouts and run routes to Health.
+        NSLocationWhenInUseUsageDescription: SpotMe records the route of your outdoor runs.
         # spotme://start from the complication.
         CFBundleURLTypes:
           - CFBundleURLName: com.yeshu.RepCoach.watchkitapp

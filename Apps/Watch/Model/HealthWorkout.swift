@@ -1,11 +1,12 @@
+import CoreLocation
 import Foundation
 import HealthKit
 import OSLog
 import RepCoachCore
 
-/// The HealthKit side of a gym session: a traditional strength training workout that keeps the app running
-/// with the wrist down, collects heart rate and energy, and is saved to Health at the end.
-/// Only the Start workout button starts one.
+/// The HealthKit side of a session: a workout of the pack's kind that keeps the app running with the wrist down,
+/// collects heart rate and energy (distance and floors for cardio), and is saved to Health at the end. One runs
+/// at a time.
 @MainActor @Observable
 final class HealthWorkout: NSObject {
     /// One per app: the system hands a crashed workout back through the app delegate.
@@ -13,6 +14,27 @@ final class HealthWorkout: NSObject {
 
     enum State: Equatable {
         case idle, starting, running, paused, ending
+    }
+
+    /// What Health records it as.
+    struct Kind: Equatable {
+        let activity: HKWorkoutActivityType
+        var location = HKWorkoutSessionLocationType.indoor
+
+        static let gym = Kind(activity: .traditionalStrengthTraining)
+        static let ownStrength = Kind(activity: .functionalStrengthTraining)
+        static let hiit = Kind(activity: .highIntensityIntervalTraining)
+        static let core = Kind(activity: .coreTraining)
+
+        static func cardio(_ activity: CardioActivity) -> Kind {
+            switch activity {
+            case .outdoorRun: Kind(activity: .running, location: .outdoor)
+            case .indoorRun: Kind(activity: .running)
+            case .indoorCycle: Kind(activity: .cycling)
+            case .elliptical: Kind(activity: .elliptical)
+            case .stairMaster: Kind(activity: .stairClimbing)
+            }
+        }
     }
 
     private(set) var state: State = .idle
@@ -26,15 +48,23 @@ final class HealthWorkout: NSObject {
     private(set) var averageHeartRate: Double?
     /// Active kilocalories so far.
     private(set) var energy: Double?
+    /// Metres run or cycled so far.
+    private(set) var distance: Double?
+    /// Floors climbed so far.
+    private(set) var floors: Int?
+    /// The GPS route of an outdoor workout.
+    @ObservationIgnored private var route: RouteRecorder?
 
     @ObservationIgnored private let store = HKHealthStore()
     @ObservationIgnored private var session: HKWorkoutSession?
     @ObservationIgnored private var builder: HKLiveWorkoutBuilder?
 
     private static let effortType = HKQuantityType(.workoutEffortScore)
-    private static let shareTypes: Set<HKSampleType> = [HKObjectType.workoutType(), effortType]
+    private static let shareTypes: Set<HKSampleType> = [HKObjectType.workoutType(), effortType,
+                                                        HKSeriesType.workoutRoute()]
     private static let readTypes: Set<HKObjectType> = [
         HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned), HKObjectType.workoutType(),
+        HKQuantityType(.distanceWalkingRunning), HKQuantityType(.distanceCycling), HKQuantityType(.flightsClimbed),
     ]
 
     var isAvailable: Bool { HKHealthStore.isHealthDataAvailable() }
@@ -55,7 +85,7 @@ final class HealthWorkout: NSObject {
     /// Starts the workout, asking for Health access the first time. Returns false if it couldn't start,
     /// including when saving workouts isn't allowed.
     @discardableResult
-    func start() async -> Bool {
+    func start(_ kind: Kind = .gym) async -> Bool {
         guard isAvailable, state == .idle else { return isActive }
         state = .starting
         do {
@@ -65,15 +95,20 @@ final class HealthWorkout: NSObject {
                 return false
             }
             let configuration = HKWorkoutConfiguration()
-            configuration.activityType = .traditionalStrengthTraining
-            configuration.locationType = .indoor
+            configuration.activityType = kind.activity
+            configuration.locationType = kind.location
             let session = try HKWorkoutSession(healthStore: store, configuration: configuration)
             let builder = session.associatedWorkoutBuilder()
-            builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: configuration)
+            let source = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: configuration)
+            if kind.activity == .stairClimbing {
+                source.enableCollection(for: HKQuantityType(.flightsClimbed), predicate: nil)
+            }
+            builder.dataSource = source
             attach(session, builder)
             let start = Date.now
             session.startActivity(with: start)
             try await builder.beginCollection(at: start)
+            if kind.location == .outdoor { route = RouteRecorder(builder: builder) }
             startedAt = start
             timerStart = start
             state = .running
@@ -115,6 +150,7 @@ final class HealthWorkout: NSObject {
     func finish() async -> UUID? {
         guard let session, let builder, isActive else { return nil }
         state = .ending
+        route?.stop()
         session.end()
         do {
             try await builder.endCollection(at: .now)
@@ -132,6 +168,7 @@ final class HealthWorkout: NSObject {
     /// Ends the workout without saving anything to Health.
     func discard() {
         guard let session, let builder, isActive else { return }
+        route?.stop()
         session.end()
         builder.discardWorkout()
         reset()
@@ -208,12 +245,19 @@ final class HealthWorkout: NSObject {
         heartRate = nil
         averageHeartRate = nil
         energy = nil
+        distance = nil
+        floors = nil
+        route?.stop()
+        route = nil
     }
 
-    fileprivate func update(heartRate: Double?, average: Double?, energy: Double?) {
+    fileprivate func update(heartRate: Double?, average: Double?, energy: Double?, distance: Double?,
+                            floors: Int?) {
         if let heartRate { self.heartRate = heartRate }
         if let average { averageHeartRate = average }
         if let energy { self.energy = energy }
+        if let distance { self.distance = distance }
+        if let floors { self.floors = floors }
     }
 
     fileprivate func sessionFailed(_ error: Error) {
@@ -247,6 +291,17 @@ final class HealthWorkout: NSObject {
         averageHeartRate = heartRate - 9
         energy = minutes * 5.5
     }
+
+    /// Screenshots only: the pretend workout is over (there is no real session for Finish to end).
+    func pretendStopped() {
+        reset()
+    }
+
+    /// Screenshots only: what a run or a climb has covered.
+    func pretendCovered(distance: Double?, floors: Int?) {
+        self.distance = distance
+        self.floors = floors
+    }
     #endif
 }
 
@@ -272,7 +327,57 @@ extension HealthWorkout: HKLiveWorkoutBuilderDelegate {
         let average = heart?.averageQuantity()?.doubleValue(for: perMinute)
         let energy = workoutBuilder.statistics(for: HKQuantityType(.activeEnergyBurned))?
             .sumQuantity()?.doubleValue(for: .kilocalorie())
-        Task { @MainActor in self.update(heartRate: latest, average: average, energy: energy) }
+        func sum(_ type: HKQuantityTypeIdentifier, _ unit: HKUnit) -> Double? {
+            workoutBuilder.statistics(for: HKQuantityType(type))?.sumQuantity()?.doubleValue(for: unit)
+        }
+        let distance = sum(.distanceWalkingRunning, .meter()) ?? sum(.distanceCycling, .meter())
+        let floors = sum(.flightsClimbed, .count()).map { Int($0.rounded()) }
+        Task { @MainActor in
+            self.update(heartRate: latest, average: average, energy: energy, distance: distance, floors: floors)
+        }
+    }
+}
+
+/// Adds the GPS fixes of an outdoor workout to its route, which the workout builder saves with the workout.
+/// Without location access nothing is added and the workout is recorded all the same.
+private final class RouteRecorder: NSObject, CLLocationManagerDelegate, @unchecked Sendable {
+    private let manager = CLLocationManager()
+    private let route: HKWorkoutRouteBuilder?
+
+    @MainActor
+    init(builder: HKLiveWorkoutBuilder) {
+        route = builder.seriesBuilder(for: .workoutRoute()) as? HKWorkoutRouteBuilder
+        super.init()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.activityType = .fitness
+        // Only allowed with the location background mode, which the watch app declares.
+        let modes = Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String]
+        if modes?.contains("location") == true { manager.allowsBackgroundLocationUpdates = true }
+        manager.requestWhenInUseAuthorization()
+        manager.startUpdatingLocation()
+    }
+
+    func stop() {
+        manager.stopUpdatingLocation()
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        if manager.authorizationStatus == .authorizedWhenInUse || manager.authorizationStatus == .authorizedAlways {
+            manager.startUpdatingLocation()
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        let good = locations.filter { $0.horizontalAccuracy >= 0 && $0.horizontalAccuracy <= 50 }
+        guard !good.isEmpty else { return }
+        route?.insertRouteData(good) { _, error in
+            if let error { Logger.health.error("Couldn't add to the route: \(error.localizedDescription)") }
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        Logger.health.error("No location: \(error.localizedDescription)")
     }
 }
 

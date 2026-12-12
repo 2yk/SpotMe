@@ -32,9 +32,15 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>SpotMe reads your heart rate during strength workouts.</string>
+	<string>SpotMe reads your heart rate, distance and floors during your workouts.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>SpotMe saves your strength workouts to Health.</string>
+	<string>SpotMe saves your workouts and run routes to Health.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>SpotMe records the route of your outdoor runs.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>WKApplication</key>
 	<true/>
 	<key>WKBackgroundModes</key>

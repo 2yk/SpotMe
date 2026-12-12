@@ -277,6 +277,9 @@ enum ScreenScript {
         case "swapped":
             try? await Task.sleep(for: .seconds(0.5))
             proxy.scrollTo("incline-db-press", anchor: .top)
+        case "packs-end":
+            try? await Task.sleep(for: .seconds(0.5))
+            proxy.scrollTo("other-workout", anchor: .bottom)
         case "finished", "finished-all":
             return
         case "list":

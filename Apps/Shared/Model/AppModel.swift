@@ -7,14 +7,18 @@ import RepCoachCore
 @MainActor @Observable
 final class AppModel {
     let plan: Plan
+    /// The plan's runs as packs, by day key.
+    let runs: [String: Pack]
     let container: ModelContainer
     let settings: SettingsStore
     let today: TodayModel
 
     init() {
         do {
-            // Runs are logged in Nike Run Club, so they never show here.
-            plan = try Plan.bundled().withoutRuns()
+            // A day's run is a pack of its own, so the gym workout's list leaves it out.
+            let shipped = try Plan.bundled()
+            plan = shipped.withoutRuns()
+            runs = shipped.runPacks()
         } catch {
             fatalError("plan.json is missing from the app bundle: \(error)")
         }
@@ -25,13 +29,13 @@ final class AppModel {
             settings.settings.manualDeloadSetOn = .now
         }
         #endif
-        container = Self.makeContainer(plan: plan)
+        container = Self.makeContainer(plan: plan, runs: runs)
         Self.renameExercises(in: container.mainContext, defaults: defaults)
         Self.moveWorkoutKeys(in: container.mainContext, plan: plan, defaults: defaults)
         #if os(iOS)
         Self.reportBodyPoints(in: container.mainContext, defaults: defaults)
         #endif
-        today = TodayModel(plan: plan, context: container.mainContext, settings: settings,
+        today = TodayModel(plan: plan, runs: runs, context: container.mainContext, settings: settings,
                            dayKey: LaunchOptions.dayKey)
         today.defaults = defaults
         today.refresh()
@@ -91,7 +95,7 @@ final class AppModel {
         return .standard
     }
 
-    private static func makeContainer(plan: Plan) -> ModelContainer {
+    private static func makeContainer(plan: Plan, runs: [String: Pack]) -> ModelContainer {
         #if DEBUG
         if LaunchOptions.demo {
             do {
@@ -100,6 +104,7 @@ final class AppModel {
                                   inProgress: LaunchOptions.demoFresh ? nil
                                       : LaunchOptions.dayKey ?? plan.day(for: .now)?.key)
                 if LaunchOptions.sampleEdits { try seedSampleEdits(container.mainContext, plan: plan) }
+                if LaunchOptions.samplePacks { try seedSamplePacks(container.mainContext, runs: runs) }
                 if let weekdays = UserDefaults.standard.string(forKey: "swapDays") {
                     try swapDays(weekdays, in: container.mainContext, plan: plan)
                 }
@@ -131,6 +136,24 @@ final class AppModel {
         try edits.save(to: context)
     }
 
+    /// `-samplePacks YES`: Monday with its run, the gym workout, a calisthenics list and a HIIT circuit.
+    private static func seedSamplePacks(_ context: ModelContext, runs: [String: Pack]) throws {
+        func move(_ name: String, _ id: String, sets: Int, reps: ClosedRange<Int>) -> PlanItem {
+            PlanItem(name: name, exerciseId: id, group: "Calisthenics", kind: .reps, sets: sets,
+                     repMin: reps.lowerBound, repMax: reps.upperBound, restSec: 90)
+        }
+        var edits = PlanEdits.load(from: context)
+        edits.savePack(Pack(id: "", name: "Calisthenics", kind: .strength, items: [
+            move("Push-Up", "push-up", sets: 3, reps: 10...15),
+            move("Hanging Knee Raise", "hanging-knee-raise", sets: 3, reps: 8...12),
+            move("Bodyweight Squat", "bodyweight-squat", sets: 3, reps: 15...20),
+        ]), on: "monday", runs: runs)
+        var hiit = Pack.starters[1]
+        hiit.id = ""
+        edits.savePack(hiit, on: "monday", runs: runs)
+        try edits.save(to: context)
+    }
+
     /// `-sampleEdits YES`: Monday with Barbell Row added, Face Pulls removed and Hammer Curl renamed.
     private static func seedSampleEdits(_ context: ModelContext, plan: Plan) throws {
         guard let monday = plan.days.first(where: { $0.key == "monday" }) else { return }
@@ -159,6 +182,8 @@ enum LaunchOptions {
     static var demoFresh: Bool { UserDefaults.standard.bool(forKey: "fresh") }
     /// `-sampleEdits YES`: with `-demo`, some plan edits on Monday.
     static var sampleEdits: Bool { demo && UserDefaults.standard.bool(forKey: "sampleEdits") }
+    /// `-samplePacks YES`: with `-demo`, more than one pack on Monday.
+    static var samplePacks: Bool { demo && UserDefaults.standard.bool(forKey: "samplePacks") }
     /// `-day monday`: open on another plan day.
     static var dayKey: String? { UserDefaults.standard.string(forKey: "day") }
     /// `-screen rest`: with `-demo`, drive the UI to a screen for screenshots. Debug builds only.

@@ -11,12 +11,21 @@ struct RepCoachWatchApp: App {
     @State private var app: AppModel
     @State private var workout: WorkoutModel
     @State private var sync: WatchSync
+    @State private var packs: PackWorkoutModel
 
     init() {
         let app = AppModel()
         let workout = WorkoutModel(today: app.today)
         let sync = WatchSync(today: app.today, settings: app.settings)
-        sync.isBusy = { [weak workout] in workout?.canFinish ?? false }
+        let packs = PackWorkoutModel(today: app.today)
+        packs.onSessionFinished = { [weak sync] session in
+            sync?.send(session)
+            sync?.applyPendingIfIdle()
+            sync?.sendStatus()
+        }
+        packs.onSessionDiscarded = { [weak sync] id in sync?.sessionDiscarded(id) }
+        packs.onStartAttempted = { [weak sync] in sync?.sendStatus() }
+        sync.isBusy = { [weak workout, weak packs] in (workout?.canFinish ?? false) || (packs?.isRunning ?? false) }
         sync.healthAccess = { [weak workout] in
             guard LaunchOptions.healthKit, let health = workout?.health, health.isAvailable else { return nil }
             return health.access
@@ -37,6 +46,7 @@ struct RepCoachWatchApp: App {
         _app = State(initialValue: app)
         _workout = State(initialValue: workout)
         _sync = State(initialValue: sync)
+        _packs = State(initialValue: packs)
     }
 
     var body: some Scene {
@@ -47,6 +57,7 @@ struct RepCoachWatchApp: App {
                 .environment(app.settings)
                 .environment(workout)
                 .environment(workout.health)
+                .environment(packs)
         }
         .modelContainer(app.container)
         .onChange(of: scenePhase) { _, phase in

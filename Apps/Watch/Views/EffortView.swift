@@ -3,13 +3,14 @@ import SwiftUI
 /// How hard was the workout, 1 to 10, turned with the Digital Crown: asked after every Finish. Save keeps it;
 /// closing the sheet saves the workout without one.
 struct EffortView: View {
-    @Environment(WorkoutModel.self) private var workout
     @Environment(\.dismiss) private var dismiss
+    private let onSave: (Int) -> Void
     @State private var value: Double
     @FocusState private var focused: Bool
 
-    init(initial: Int) {
+    init(initial: Int, onSave: @escaping (Int) -> Void) {
         _value = State(initialValue: Double(initial))
+        self.onSave = onSave
     }
 
     var body: some View {
@@ -34,7 +35,7 @@ struct EffortView: View {
             Text("Turn the Crown").role(.eyebrow, Theme.text3, single: true).padding(.top, pt(3))
             Spacer(minLength: 0)
             Button("Save") {
-                workout.saveEffort(effort)
+                onSave(effort)
                 dismiss()
             }
             .buttonStyle(PrimaryButtonStyle())

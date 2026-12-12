@@ -21,9 +21,9 @@
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>SpotMe reads your heart rate from strength workouts.</string>
+	<string>SpotMe reads your heart rate from your workouts.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>SpotMe saves your strength workouts to Health.</string>
+	<string>SpotMe saves your workouts to Health.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

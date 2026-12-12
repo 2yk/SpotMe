@@ -12,11 +12,20 @@ final class TodayModel {
     /// rearranged to, in Monday to Sunday order. Items are the plan's own. Today, the day strips and the watch's
     /// day list look days up here.
     private(set) var plan: Plan
+    /// The plan's runs as packs, by day key.
+    @ObservationIgnored let runs: [String: Pack]
     let context: ModelContext
     @ObservationIgnored let settingsStore: SettingsStore
     @ObservationIgnored var calendar = Calendar.current
 
     private(set) var dayKey: String
+    /// The day's packs in order; the gym workout is one of them.
+    private(set) var packs: [Pack] = []
+    /// Ids of the packs with a finished session today.
+    private(set) var donePacks: Set<String> = []
+    /// A strength pack of the user's on show, in place of the gym workout; nil: the gym workout. Everything
+    /// below (`day`, `session`, the queue and targets) is then that pack's.
+    private(set) var packId: String?
     /// The plan day with the user's edits and overrides applied.
     private(set) var day: PlanDay
     /// The whole plan as the user has it: their edits to the days, and each exercise's overrides.
@@ -52,10 +61,12 @@ final class TodayModel {
     /// False once the user picks another day, so midnight doesn't move them.
     private var followsToday: Bool
 
-    init(plan shipped: Plan, context: ModelContext, settings: SettingsStore, dayKey: String? = nil) {
+    init(plan shipped: Plan, runs: [String: Pack] = [:], context: ModelContext, settings: SettingsStore,
+         dayKey: String? = nil) {
         // Today's workout is the one the user's weekdays put on today.
         let plan = PlanEdits.load(from: context).scheduled(shipped)
         self.shippedPlan = shipped
+        self.runs = runs
         self.plan = plan
         self.context = context
         self.settingsStore = settings
@@ -128,8 +139,23 @@ final class TodayModel {
         dayKey = key
         followsToday = key == plan.day(for: .now, calendar: calendar)?.key
         promotedId = nil
+        packId = nil
         refresh()
     }
+
+    /// Shows a strength pack of the user's in place of the day's gym workout; nil goes back to it.
+    func selectPack(_ id: String?) {
+        guard id != packId else { return }
+        packId = id
+        promotedId = nil
+        refresh()
+    }
+
+    /// The user's strength pack on show.
+    var ownPack: Pack? { packId.flatMap { planEdits.packs[$0] } }
+
+    /// What the step on screen and the day's small state belong to: the plan day, and the pack if one is on show.
+    var scope: String { packId.map { "\(dayKey).\($0)" } ?? dayKey }
 
     /// Back to today's plan day, following the date again.
     func showToday() {
@@ -143,6 +169,7 @@ final class TodayModel {
         if followsToday, let key = plan.day(for: .now, calendar: calendar)?.key, key != dayKey {
             dayKey = key
             promotedId = nil
+            packId = nil
         }
         refresh()
     }
@@ -158,8 +185,11 @@ final class TodayModel {
         if followsToday, let key = plan.day(for: .now, calendar: calendar)?.key, key != dayKey {
             dayKey = key
             promotedId = nil
+            packId = nil
         }
-        let session = try? recorder.session(for: dayKey, on: .now)
+        // A pack deleted or no longer a list of exercises: back to the gym workout.
+        if packId != nil, ownPack?.kind != .strength { packId = nil }
+        let session = try? recorder.session(for: dayKey, on: .now, pack: packId)
         if session !== self.session { self.session = session }
         update(\.isDeload, session?.isDeload ?? settings.isDeload(on: .now, plan: plan, calendar: calendar))
 
@@ -173,9 +203,21 @@ final class TodayModel {
         }
         update(\.editedPlan, edited)
         guard let planned = edited.days.first(where: { $0.key == dayKey }) else { return }
-        // Today's swaps stand in the plan's slots; everything below then works on the swapped-in exercises.
-        let swapped = ExerciseDatabase.shared?.applying(swapMarks.swaps(dayKey: dayKey, date: stamp), to: planned)
-            ?? SwappedDay(day: planned)
+        update(\.packs, planEdits.packs(on: planned, runs: runs))
+        update(\.donePacks, (try? recorder.donePackIds(for: dayKey, on: .now)) ?? [])
+        // Today's swaps stand in the plan's slots; everything below then works on the swapped-in exercises. A
+        // pack of the user's takes the plan day's place, with its own list and no swaps.
+        let swapped: SwappedDay
+        if let pack = ownPack {
+            var own = planned
+            own.focus = pack.name
+            own.items = pack.items ?? []
+            own.time = pack.summary
+            swapped = SwappedDay(day: own)
+        } else {
+            swapped = ExerciseDatabase.shared?.applying(swapMarks.swaps(dayKey: dayKey, date: stamp), to: planned)
+                ?? SwappedDay(day: planned)
+        }
         var day = swapped.day
         // A swapped-in exercise has the user's own settings for it, if any (an increment, a name).
         day.items = day.items.map { $0.applying(overrides[$0.exerciseId]) }
@@ -211,7 +253,7 @@ final class TodayModel {
     /// Today's session, started on first use with the day's deload state.
     func startSession() throws -> WorkoutSession {
         if let session { return session }
-        let started = try recorder.startSession(for: dayKey, on: .now, isDeload: isDeload)
+        let started = try recorder.startSession(for: dayKey, on: .now, isDeload: isDeload, pack: ownPack)
         session = started
         return started
     }
@@ -245,7 +287,7 @@ final class TodayModel {
     /// Swap is offered for an open exercise nothing has been logged on yet (ramp-ups don't count) that the
     /// database has alternatives for.
     func canSwap(_ item: PlanItem) -> Bool {
-        guard let database = ExerciseDatabase.shared, !status(of: item).isFinished,
+        guard packId == nil, let database = ExerciseDatabase.shared, !status(of: item).isFinished,
               (log(for: item)?.countedSets.isEmpty ?? true) else { return false }
         return database.canSwap(slot(of: item))
     }
@@ -356,7 +398,7 @@ final class TodayModel {
     /// The key for one piece of the day's small state: per plan day and calendar date.
     private func stateKey(_ name: String) -> String {
         let date = calendar.dateComponents([.year, .month, .day], from: .now)
-        return "\(name).\(dayKey).\(date.year ?? 0)-\(date.month ?? 0)-\(date.day ?? 0)"
+        return "\(name).\(scope).\(date.year ?? 0)-\(date.month ?? 0)-\(date.day ?? 0)"
     }
 
     func skip(_ item: PlanItem) {

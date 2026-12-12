@@ -48,7 +48,7 @@ final class WorkoutModel {
     let today: TodayModel
     let health: HealthWorkout
     private(set) var step: Step? {
-        didSet { stepDay = step == nil ? nil : today.dayKey }
+        didSet { stepDay = step == nil ? nil : today.scope }
     }
     /// The plan day `step` belongs to.
     @ObservationIgnored private var stepDay: String?
@@ -169,7 +169,7 @@ final class WorkoutModel {
     /// Whether `step` still fits Today: the same plan day, and its item still open (an exercise in its break
     /// counts until the break moves on).
     private func isCurrent(_ step: Step) -> Bool {
-        guard stepDay == today.dayKey else { return false }
+        guard stepDay == today.scope else { return false }
         let open = Set(today.day.items.filter { !today.status(of: $0).isFinished }.map(\.exerciseId))
         switch step {
         case .exercise(let flow):
@@ -463,7 +463,8 @@ final class WorkoutModel {
         partStart = nil
         autoStartFailed = false
         today.clearWaiting()
-        today.clearSwaps()
+        // Swaps are the gym workout's: discarding a pack leaves them.
+        if today.packId == nil { today.clearSwaps() }
     }
 
     // MARK: Swap
@@ -512,7 +513,7 @@ final class WorkoutModel {
         let saving = today.settings.healthWorkouts
         guard saving || health.access == .allowed else { return }
         Task {
-            let started = await health.start()
+            let started = await health.start(today.packId == nil ? .gym : .ownStrength)
             onStartAttempted?()
             autoStartFailed = !started
             if started, pausedHere { health.pause() }

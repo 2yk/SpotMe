@@ -1,0 +1,378 @@
+import Foundation
+import OSLog
+import SwiftData
+import RepCoachCore
+
+/// A cardio or interval pack on the watch: its ready screen, the running session and what follows it. Each is its
+/// own session and Health workout. Strength packs run through `WorkoutModel`, set by set.
+@MainActor @Observable
+final class PackWorkoutModel {
+    enum Phase: Equatable {
+        case ready, running
+    }
+
+    struct Summary: Identifiable {
+        let id = UUID()
+        var title: String
+        var savedToHealth: Bool
+        var seconds: TimeInterval
+        var distance: Double?
+        var floors: Int?
+        /// Intervals: "3 of 3".
+        var rounds: String?
+        var averageHeartRate: Double?
+        var energy: Double?
+        var effort: Int?
+    }
+
+    let today: TodayModel
+    let health: HealthWorkout
+
+    /// The pack on screen; nil when there is none.
+    private(set) var pack: Pack?
+    private(set) var phase = Phase.ready
+    /// Cardio: what this session is of. A run can be switched indoor or outdoor before starting.
+    var activity: CardioActivity?
+
+    private(set) var startedAt: Date?
+    /// While paused: since when.
+    private(set) var pausedAt: Date?
+    @ObservationIgnored private var pausedFor: TimeInterval = 0
+
+    /// Intervals.
+    private(set) var steps: [IntervalStep] = []
+    private(set) var stepIndex = 0
+    /// The running step's clock; nil for a counted move.
+    private(set) var countdown: Countdown?
+    @ObservationIgnored private var movesDone = 0
+
+    var effortPrompt: WorkoutModel.EffortPrompt?
+    var summary: Summary?
+    var startProblem: String?
+    @ObservationIgnored var onStartAttempted: (() -> Void)?
+    @ObservationIgnored var onSessionFinished: ((WorkoutSession) -> Void)?
+    @ObservationIgnored var onSessionDiscarded: ((UUID) -> Void)?
+
+    @ObservationIgnored private var session: WorkoutSession?
+    @ObservationIgnored private var finishedSession: WorkoutSession?
+    @ObservationIgnored private var finishedWorkoutId: UUID?
+    @ObservationIgnored private var pendingSummary: Summary?
+    @ObservationIgnored private var alarms: [Task<Void, Never>] = []
+    @ObservationIgnored private var goalWatch: Task<Void, Never>?
+    @ObservationIgnored private var goalReached = false
+    @ObservationIgnored private var finishing = false
+
+    init(today: TodayModel, health: HealthWorkout? = nil) {
+        self.today = today
+        self.health = health ?? .shared
+    }
+
+    var isRunning: Bool { phase == .running }
+    var isPaused: Bool { pausedAt != nil }
+
+    var step: IntervalStep? { steps.indices.contains(stepIndex) ? steps[stepIndex] : nil }
+
+    /// Time since Start without the pauses.
+    func elapsed(at date: Date = .now) -> TimeInterval {
+        guard let startedAt else { return 0 }
+        return max(0, (pausedAt ?? date).timeIntervalSince(startedAt) - pausedFor)
+    }
+
+    // MARK: Ready
+
+    /// Shows a pack's ready screen. A session already running stays on screen instead.
+    func open(_ pack: Pack) {
+        guard phase == .ready, pack.kind != .strength else { return }
+        self.pack = pack
+        activity = pack.activity
+        steps = pack.intervals.map { IntervalSchedule.steps(for: $0) } ?? []
+        stepIndex = 0
+    }
+
+    /// Leaves the ready screen.
+    func close() {
+        guard phase == .ready else { return }
+        pack = nil
+    }
+
+    // MARK: Running
+
+    func start() {
+        guard var done = pack, phase == .ready else { return }
+        if done.kind == .intervals, steps.isEmpty { return }
+        if let activity, activity != done.activity {
+            // A run switched indoor or outdoor is named for what was run, unless the plan or the user named it.
+            if done.name == done.activity?.name { done.name = activity.name }
+            done.activity = activity
+        }
+        do {
+            session = try today.recorder.startActivity(done, dayKey: today.dayKey)
+        } catch {
+            Logger.store.error("Couldn't start the session: \(error.localizedDescription)")
+            return
+        }
+        pack = done
+        phase = .running
+        startedAt = .now
+        pausedAt = nil
+        pausedFor = 0
+        movesDone = 0
+        goalReached = false
+        if done.kind == .intervals { begin(0) } else { watchGoal() }
+        startHealth(done)
+    }
+
+    func pause() {
+        guard isRunning, pausedAt == nil else { return }
+        pausedAt = .now
+        cancelAlarms()
+        countdown?.pause()
+        health.pause()
+    }
+
+    func resume() {
+        guard isRunning, let since = pausedAt else { return }
+        pausedFor += Date.now.timeIntervalSince(since)
+        pausedAt = nil
+        if var running = countdown {
+            running.resume()
+            countdown = running
+            schedule(running)
+        }
+        health.resume()
+    }
+
+    /// The step ran out, or Done on a counted move.
+    func stepDone() {
+        if step?.phase == .work { movesDone += 1 }
+        advance()
+    }
+
+    /// Skip: on to the next step; a skipped move isn't counted.
+    func skipStep() {
+        resume()
+        advance()
+    }
+
+    /// Ends the session, saves it to Health when saving is on, and asks how hard it was.
+    func finish() async {
+        guard phase == .running, !finishing, let session, let pack else { return }
+        finishing = true
+        defer { finishing = false }
+        stopTimers()
+        let seconds = elapsed()
+        let distance = health.distance
+        let floors = health.floors
+        let average = health.averageHeartRate
+        let energy = health.energy
+        let workoutId: UUID?
+        if today.settings.healthWorkouts {
+            workoutId = await health.finish()
+        } else {
+            health.discard()
+            workoutId = nil
+        }
+        if let workoutId { session.saveWorkout(workoutId) }
+        session.addPart(seconds: seconds, energy: energy, averageHeartRate: average)
+        session.distanceMeters = distance
+        session.floors = floors
+        var rounds: String?
+        if let intervals = pack.intervals {
+            let done = IntervalSchedule.rounds(completed: movesDone, of: intervals)
+            session.roundsDone = done
+            rounds = "\(done) of \(intervals.rounds)"
+        }
+        do {
+            try today.recorder.finish(session)
+        } catch {
+            Logger.store.error("Couldn't finish the session: \(error.localizedDescription)")
+        }
+        onSessionFinished?(session)
+        Haptics.play(.done)
+        finishedSession = session
+        finishedWorkoutId = workoutId
+        pendingSummary = Summary(title: pack.name, savedToHealth: workoutId != nil, seconds: seconds,
+                                 distance: distance, floors: floors, rounds: rounds,
+                                 averageHeartRate: average, energy: energy)
+        let initial = today.lastEffort() ?? 5
+        clear()
+        today.refresh()
+        effortPrompt = WorkoutModel.EffortPrompt(initial: initial)
+    }
+
+    /// Throws the session away: nothing is kept here, on the phone or in Health.
+    func discard() {
+        guard phase == .running else { return }
+        stopTimers()
+        health.discard()
+        if let session {
+            let id = session.id
+            do {
+                try today.recorder.delete(session)
+                onSessionDiscarded?(id)
+            } catch {
+                Logger.store.error("Couldn't discard the session: \(error.localizedDescription)")
+            }
+        }
+        clear()
+        today.refresh()
+    }
+
+    // MARK: Effort and summary
+
+    func saveEffort(_ effort: Int) {
+        pendingSummary?.effort = effort
+        if let session = finishedSession {
+            try? today.recorder.setEffort(effort, on: session)
+            onSessionFinished?(session)
+        }
+        if let id = finishedWorkoutId {
+            Task { await health.saveEffort(effort, workoutId: id) }
+        }
+    }
+
+    func effortClosed() {
+        effortPrompt = nil
+        summary = pendingSummary
+        pendingSummary = nil
+        finishedSession = nil
+        finishedWorkoutId = nil
+    }
+
+    // MARK: Relaunch
+
+    /// The system relaunched the app with a workout running. A cardio session carries on; an interval session
+    /// can't find its place again, so it is finished and saved.
+    func restore() {
+        guard pack == nil, health.isActive else { return }
+        let unfinished = (try? today.context.fetch(FetchDescriptor<WorkoutSession>(
+            predicate: #Predicate { $0.endedAt == nil && $0.packKind != nil },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
+        guard let found = unfinished.first(where: {
+            $0.kind != .strength && today.calendar.isDateInToday($0.date)
+        }) else { return }
+        session = found
+        pack = found.intervalPack ?? Pack(id: found.packId ?? "", name: found.packName ?? "Cardio", kind: .cardio,
+                                          activity: found.cardioActivity)
+        activity = found.cardioActivity
+        phase = .running
+        startedAt = health.startedAt ?? found.date
+        pausedFor = max(0, Date.now.timeIntervalSince(startedAt ?? .now) - (health.elapsed ?? 0))
+        pausedAt = health.state == .paused ? .now : nil
+        if pack?.kind == .intervals {
+            Task { await finish() }
+        } else {
+            watchGoal()
+        }
+    }
+
+    // MARK: Internals
+
+    private func begin(_ index: Int) {
+        cancelAlarms()
+        stepIndex = index
+        guard let step else { return }
+        switch step.phase {
+        case .work: Haptics.play(.work)
+        case .rest, .roundRest: Haptics.play(.rest)
+        case .ready: break
+        }
+        countdown = step.seconds.map { Countdown(seconds: TimeInterval($0)) }
+        if let countdown { schedule(countdown) }
+    }
+
+    private func advance() {
+        if stepIndex + 1 < steps.count {
+            begin(stepIndex + 1)
+        } else {
+            Task { await finish() }
+        }
+    }
+
+    /// A tick at 3, 2 and 1, then on to the next step.
+    private func schedule(_ countdown: Countdown) {
+        cancelAlarms()
+        guard let end = countdown.endsAt else { return }
+        for left in [3.0, 2, 1] where end.addingTimeInterval(-left) > .now {
+            alarms.append(CountdownAlarm.after(end.addingTimeInterval(-left)) { Haptics.play(.tick) })
+        }
+        alarms.append(CountdownAlarm.after(end) { [weak self] in self?.stepDone() })
+    }
+
+    /// One haptic when the time or distance goal is reached; the session carries on.
+    private func watchGoal() {
+        goalWatch?.cancel()
+        goalWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, self.isRunning, let pack = self.pack else { return }
+                let minutes = pack.goalMinutes.map { self.elapsed() >= Double($0 * 60) } ?? false
+                let distance = pack.goalKm.map { (self.health.distance ?? 0) >= $0 * 1000 } ?? false
+                if !self.goalReached, minutes || distance {
+                    self.goalReached = true
+                    Haptics.play(.goal)
+                }
+            }
+        }
+    }
+
+    private func startHealth(_ pack: Pack) {
+        guard LaunchOptions.healthKit, health.isAvailable, health.state == .idle else { return }
+        let saving = today.settings.healthWorkouts
+        guard saving || health.access == .allowed else { return }
+        let kind: HealthWorkout.Kind = switch pack.kind {
+        case .cardio: .cardio(pack.activity ?? .indoorRun)
+        case .intervals: pack.intervals?.style == .core ? .core : .hiit
+        case .strength: .ownStrength
+        }
+        Task {
+            let started = await health.start(kind)
+            onStartAttempted?()
+            // Finished or discarded while Health was still starting: nothing to record.
+            guard isRunning else { return health.discard() }
+            if started, isPaused { health.pause() }
+            guard !started, saving else { return }
+            startProblem = health.access == .denied
+                ? WorkoutModel.accessDeniedMessage
+                : "The Health workout didn't start. Your time is still being recorded."
+        }
+    }
+
+    private func cancelAlarms() {
+        alarms.forEach { $0.cancel() }
+        alarms = []
+    }
+
+    private func stopTimers() {
+        cancelAlarms()
+        goalWatch?.cancel()
+        goalWatch = nil
+    }
+
+    private func clear() {
+        phase = .ready
+        pack = nil
+        session = nil
+        countdown = nil
+        steps = []
+        stepIndex = 0
+        startedAt = nil
+        pausedAt = nil
+    }
+
+    #if DEBUG
+    /// Screenshots: the running screen as it looks `seconds` in, on step `step` of the intervals with `left` of it
+    /// to go.
+    func debugRun(seconds: TimeInterval, step: Int? = nil, left: TimeInterval? = nil) {
+        guard isRunning else { return }
+        startedAt = .now.addingTimeInterval(-seconds)
+        guard let step, steps.indices.contains(step) else { return }
+        begin(step)
+        if let left, let length = steps[step].seconds {
+            let shown = Countdown(seconds: TimeInterval(length), from: .now.addingTimeInterval(left - TimeInterval(length)))
+            countdown = shown
+            schedule(shown)
+        }
+    }
+    #endif
+}

@@ -72,7 +72,7 @@ struct WorkoutControls: View {
 }
 
 /// A button 40 pt high, tinted for a state or neutral, with its name underneath.
-private struct ControlButton: View {
+struct ControlButton: View {
     let title: String
     let symbol: String
     /// nil: the neutral raised fill with a white icon.
