@@ -255,6 +255,24 @@ final class WorkoutFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 15), "The title didn't come back")
     }
 
+    /// The rest's line round the edge keeps its round corners after the pages have been swiped. It once came back
+    /// as a square box, which runs into the screen's corners.
+    func testTheEdgeTimerKeepsItsCornersAfterSwiping() {
+        let app = launch(screen: "rest")
+        let skip = app.buttons["Skip rest"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        XCTAssertTrue(cornersAreBlack(), "The line has square corners before any swipe")
+        // The controls first, then Now Playing.
+        for controls in [true, false] {
+            controls ? app.swipeRight() : app.swipeLeft()
+            sleep(1)
+            controls ? app.swipeLeft() : app.swipeRight()
+            XCTAssertTrue(skip.waitForExistence(timeout: 10), "Not back on the rest")
+            sleep(1)
+            XCTAssertTrue(cornersAreBlack(), "The line came back with square corners")
+        }
+    }
+
     // MARK: End
 
     /// End from the controls asks first, then finishes and goes back to Today with the summary.
@@ -332,6 +350,22 @@ final class WorkoutFlowUITests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// Whether the screen is black at a point in from each corner: a square line would run through all four, the
+    /// round one passes well inside them.
+    private func cornersAreBlack() -> Bool {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return false }
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        guard let context = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        // 4.5 pt in at 2x, where the line's middle runs along each side.
+        let inset = 9
+        return [(inset, inset), (width - inset, inset), (inset, height - inset), (width - inset, height - inset)]
+            .allSatisfy { x, y in pixels[(y * width + x) * 4..<(y * width + x) * 4 + 3].allSatisfy { $0 < 12 } }
+    }
 
     private func launch(day: String = "wednesday", screen: String, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()

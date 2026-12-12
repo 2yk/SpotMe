@@ -5,9 +5,9 @@ import WatchKit
 /// 18%; what is left is drawn solid and ends at top centre, and its start runs away clockwise as time passes.
 /// Drawn from the same clock as the digits that sit beside it.
 ///
-/// The line is `ContainerRelativeShape`, the display's own corner shape. Its path starts at 3 o'clock and runs
-/// clockwise, so the arc is cut in two where it passes that point; where top centre falls along the path
-/// comes from the screen's size and a corner radius that is only an estimate, which puts the end of the
+/// The line is a rounded rectangle with the display's corners (`EdgeTimer.loop`). Its path starts at 3 o'clock
+/// and runs clockwise, so the arc is cut in two where it passes that point; where top centre falls along the
+/// path comes from the screen's size and a corner radius that is only an estimate, which puts the end of the
 /// line within a point or two of top centre.
 struct EdgeTimer: View {
     /// What is left, 1 down to 0.
@@ -33,6 +33,23 @@ struct EdgeTimer: View {
         .accessibilityHidden(true)
     }
 
+    /// The full loop. Its own shape, not `ContainerRelativeShape`: that takes its corners from whatever holds
+    /// the view, and after a swipe between the workout's pages it came back a square box.
+    static var loop: some Shape {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).inset(by: pt(4.5))
+    }
+
+    /// The display's corner radius. No API gives it: 50 pt on the 46 mm and 44 pt on the 42 mm are what
+    /// `ContainerRelativeShape` draws there, matched pixel for pixel. Other sizes get the same share of the width.
+    private static var cornerRadius: CGFloat {
+        let width = WKInterfaceDevice.current().screenBounds.width
+        switch width {
+        case 208: return 50
+        case 187: return 44
+        default: return (width * 0.24).rounded()
+        }
+    }
+
     /// How far along the path (0...1, from 3 o'clock, clockwise) top centre is.
     static var topCentre: Double {
         let size = WKInterfaceDevice.current().screenBounds.size
@@ -53,7 +70,7 @@ struct EdgeTrack: View {
     var opacity = 0.18
 
     var body: some View {
-        ContainerRelativeShape().inset(by: pt(4.5)).stroke(tint.opacity(opacity), lineWidth: pt(5))
+        EdgeTimer.loop.stroke(tint.opacity(opacity), lineWidth: pt(5))
     }
 }
 
@@ -66,7 +83,7 @@ struct EdgeArc: View {
     var opacity = 1.0
 
     var body: some View {
-        let shape = ContainerRelativeShape().inset(by: pt(4.5))
+        let shape = EdgeTimer.loop
         let style = StrokeStyle(lineWidth: pt(5), lineCap: .round)
         let top = EdgeTimer.topCentre
         let start = top + min(max(from, 0), 1)

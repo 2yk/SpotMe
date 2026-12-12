@@ -4,6 +4,8 @@ Kept by the builder session ("SpotMe - Frontend (Mac Studio)"). Read by `/next`.
 
 ## Now
 
+**Fix on `packs-1` (12 Dec), pushed, not installed: the rest line turned into a square box after swiping** to the controls or Now Playing and back (his report). `ContainerRelativeShape` takes its corners from whatever holds the view, and after paging that is a plain rectangle. `EdgeTimer.loop` now draws the corners itself (50 pt on 46 mm, 44 pt on 42 mm, matched to the system's first render pixel for pixel); the same line is used on the break and timed holds. New watch UI test (fails on the old code); 28 watch UI tests passed on "SpotMe Watch 46mm" (his size: Series 12, 46 mm).
+
 **Build 16 = small packs and a packs library, on the owner's iPhone and watch since 12 Dec ("Yes, install in both"; branch `packs-1`, not merged).** Asked: "we need to create small packs for workouts and in multiple packs can be done on a day"; asked what was missing, he picked "Split my days into packs" and "A packs library". In the code it is as SPEC "Packs" says: `plan.json` days carry `parts`, the iPhone has a Packs tab, a pack's editor has a switch for each weekday. Which exercise sits in which pack was my grouping (the table in SPEC): he may want it changed.
 
 - **Checks:** `swift test` 269 passed; watch UI tests 27 passed on "Watch 42" (one new: a small pack taken out of turn, finished, checked off, the next put up); the iOS scheme builds. Screenshots: `design/built/packs-2/`.
@@ -40,7 +42,7 @@ Phone screenshots: `Scripts/phone-shot.sh <Board> <launch args>` on the "SpotMe 
 ## Next
 
 1. **The owner's test of build 16**, then the Designer's review of `packs-1` (`design/built/packs-2/`, `design/built/plan-13/README.md` with the 40 new figures). He said he has more tasks to add.
-2. **Edge-timer corners.** Open bug on the real Series 10 46 mm: the rest screen's edge line (`Apps/Watch/Style/EdgeTimer.swift`) is cut off at the screen corners. Build and board 3.1A match to the pixel (5 pt line, outer edge 2 pt from the frame, outer corner radius about 47 pt). Simulator screenshots are unmasked rectangles, so they can't show glass clipping, and no public watchOS API returns the display's corner radius. No guessed radius. Wait for the owner's straight-on close-up photo of the rest screen (two corners). If it is ambiguous, build a throwaway calibration screen (hairlines at 0, 2, 4.5 pt inset) as a separate build, only with the owner's OK, never merged to `main`. If the glass hides more than about 2 pt, move the whole line inward and keep the 5 pt weight and the 18% track.
+2. **Edge-timer corners, old report (7 Oct): the line cut off in the screen corners on the real watch.** Probably the square box fixed on 12 Dec (a swipe between the workout's pages turned the line square, and square corners run into the glass). After the next install, ask him whether it still happens. Only if it does: his straight-on photo of the rest screen (two corners) before changing any radius, then if needed a throwaway calibration build (hairlines at 0, 2, 4.5 pt inset), with his OK, never merged.
 3. **Small, not blocking** (the Designer, 13 Oct): Plan rows say "/side" where the plan's display says "/leg" (Reverse Lunge, Bulgarian split squat); it predates build 13. Wants a look at `Format` and the Plan row text, and the Designer's word on which one it should be.
 
 ## Waiting
