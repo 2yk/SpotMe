@@ -302,4 +302,18 @@ final class SyncTests: StoreTestCase {
         XCTAssertEqual(yesterday.endedAt, sept(21, hour: 8))
         XCTAssertEqual(try recorder.unfinishedSessions(before: sept(22, hour: 9)), [])
     }
+
+    func testARunCutOffKeepsTheTimeItHadRunAndOneJustStartedIsDropped() throws {
+        let run = Pack(id: Pack.runId, name: "Long Run", kind: .cardio, activity: .outdoorRun)
+        let long = try recorder.startActivity(run, dayKey: "saturday", on: sept(26, hour: 6))
+        long.activeSeconds = 1500
+        let brief = try recorder.startActivity(run, dayKey: "saturday", on: sept(26, hour: 8))
+        brief.activeSeconds = 20
+        XCTAssertEqual(try recorder.unfinishedActivities().map(\.id), [long.id, brief.id])
+
+        XCTAssertTrue(try recorder.closeForgotten(long))
+        XCTAssertEqual(long.endedAt, sept(26, hour: 6).addingTimeInterval(1500))
+        XCTAssertFalse(try recorder.closeForgotten(brief))
+        XCTAssertEqual(try recorder.unfinishedActivities(), [])
+    }
 }

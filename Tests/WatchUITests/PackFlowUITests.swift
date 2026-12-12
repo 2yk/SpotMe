@@ -42,7 +42,8 @@ final class PackFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["pack-elapsed"].waitForExistence(timeout: 5), "Resume didn't go back")
         app.swipeRight()
         tap(app.buttons["End"], "No End on the controls")
-        tap(app.buttons["Discard"], "End didn't ask")
+        tap(app.buttons["Discard workout"], "End didn't ask")
+        tap(app.buttons["Discard"], "Discard didn't ask again")
         XCTAssertTrue(app.buttons["Other workout"].waitForExistence(timeout: 5), "Today didn't come back")
     }
 
@@ -111,6 +112,17 @@ final class PackFlowUITests: XCTestCase {
         let run = scrolled(app, to: row(app, "Long Run"), "The run isn't listed")
         XCTAssertTrue(run.label.hasSuffix("done"), "The run isn't checked off")
         keepScreenshot("W-Session-done")
+    }
+
+    /// The complication only puts a run up: a tap on the watch face must not start recording one.
+    func testTheComplicationDoesNotStartARun() {
+        // `tap-start` hands the app what a tap on the complication does; a test can't open its link on a watch.
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "YES", "-day", "saturday", "-fresh", "YES", "-weeks", "0",
+                               "-screen", "tap-start"]
+        app.launch()
+        XCTAssertFalse(app.staticTexts["pack-elapsed"].waitForExistence(timeout: 4), "The run started by itself")
+        XCTAssertTrue(app.buttons["Start workout"].exists, "The run isn't up to be started")
     }
 
     /// Any session can be taken out of turn: finishing it puts up the one still to do.

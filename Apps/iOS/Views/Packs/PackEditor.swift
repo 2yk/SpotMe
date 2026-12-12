@@ -98,7 +98,9 @@ struct PackEditor: View {
         today.editPlan { edits in
             var id = saved.id
             // A plan's pack that only moves between days stays the plan's.
-            if saved != original || original.id.isEmpty {
+            // Except a run: each day's has the same id, so moving one makes it a pack of the user's first, or the
+            // other days would lose theirs.
+            if saved != original || original.id.isEmpty || (original.id == Pack.runId && onDays != startDays) {
                 // Exercises made here are the user's own from now on.
                 for item in saved.items ?? [] where item.exerciseId.hasPrefix("custom-") {
                     if edits.custom[item.exerciseId] == nil { edits.custom[item.exerciseId] = item }

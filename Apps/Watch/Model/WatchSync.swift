@@ -58,8 +58,10 @@ final class WatchSync: NSObject {
     func catchUp() {
         guard LaunchOptions.sync else { return }
         for session in (try? today.recorder.unfinishedSessions()) ?? [] {
-            try? today.recorder.finishAtLastActivity(session)
+            // A run or circuit still recording is left alone, midnight or not.
+            if session.kind != .strength, isBusy() { continue }
             let id = session.id.uuidString
+            guard (try? today.recorder.closeForgotten(session)) == true else { continue }
             unsent.insert(id)
             awaiting.insert(id)
         }

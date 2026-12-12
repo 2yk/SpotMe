@@ -94,7 +94,7 @@ public struct Pack: Codable, Hashable, Identifiable, Sendable {
 
 /// The cardio SpotMe records.
 public enum CardioActivity: String, Codable, Sendable, CaseIterable, Identifiable {
-    case outdoorRun, indoorRun, indoorCycle, elliptical, stairMaster
+    case outdoorRun, indoorRun, outdoorWalk, indoorWalk, indoorCycle, elliptical, stairMaster
 
     public var id: String { rawValue }
 
@@ -102,6 +102,8 @@ public enum CardioActivity: String, Codable, Sendable, CaseIterable, Identifiabl
         switch self {
         case .outdoorRun: "Outdoor Run"
         case .indoorRun: "Indoor Run"
+        case .outdoorWalk: "Outdoor Walk"
+        case .indoorWalk: "Indoor Walk"
         case .indoorCycle: "Indoor Cycle"
         case .elliptical: "Elliptical"
         case .stairMaster: "Stair Master"
@@ -113,6 +115,8 @@ public enum CardioActivity: String, Codable, Sendable, CaseIterable, Identifiabl
         switch self {
         case .outdoorRun: "figure.run"
         case .indoorRun: "figure.run.treadmill"
+        case .outdoorWalk: "figure.walk"
+        case .indoorWalk: "figure.walk.treadmill"
         case .indoorCycle: "figure.indoor.cycle"
         case .elliptical: "figure.elliptical"
         case .stairMaster: "figure.stair.stepper"
@@ -123,15 +127,16 @@ public enum CardioActivity: String, Codable, Sendable, CaseIterable, Identifiabl
     /// What a session of it keeps, for a pack with no goal.
     public var records: String {
         switch self {
-        case .outdoorRun: "Distance and route"
-        case .indoorRun: "Treadmill"
+        case .outdoorRun, .outdoorWalk: "Distance and route"
+        case .indoorRun, .indoorWalk: "Treadmill"
         case .indoorCycle, .elliptical: "Time and heart rate"
         case .stairMaster: "Time and floors"
         }
     }
 
-    /// The watch measures distance for runs; a gym bike or cross-trainer gives it none without a sensor.
-    public var tracksDistance: Bool { isRun }
+    public var isWalk: Bool { self == .outdoorWalk || self == .indoorWalk }
+    /// The watch measures distance for runs and walks; a gym bike or cross-trainer gives it none without a sensor.
+    public var tracksDistance: Bool { isRun || isWalk }
     public var tracksFloors: Bool { self == .stairMaster }
 }
 

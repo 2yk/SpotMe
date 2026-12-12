@@ -99,6 +99,10 @@ private struct TodayHero: View {
                 .foregroundStyle(Theme.text2)
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 4) {
+                // The card is the day's list; a run or circuit up next is named on it, as the button names it.
+                if today.showsAsToday, let next = today.nextSession, !next.isMain {
+                    meta("play.fill", Theme.volt, "Next: \(next.name)")
+                }
                 meta("clock", Theme.text2, day.time)
                 if today.isDeload {
                     meta("arrow.down", Theme.ember, "Half the sets at 85%")
@@ -167,6 +171,12 @@ private struct HeroFigure: View {
 }
 
 extension TodayModel {
+    /// The session the watch would start next, on a day of several.
+    var nextSession: Pack? {
+        guard packs.count > 1, let name = nextPackName else { return nil }
+        return packs.first { $0.name == name }
+    }
+
     /// The day on show is today's. A demo run with `-day` stands in for it, so screenshots show the day as it looks
     /// on its own weekday.
     var showsAsToday: Bool {
@@ -211,7 +221,9 @@ private struct StartButton: View {
         // With several sessions in the day the watch starts the next one, which may not be the list shown here.
         let several = today.packs.count > 1
         let elsewhere = several && today.nextPackName != today.packs.first(where: \.isMain)?.name
-        if several ? today.nextPackName != nil : !today.queue.isComplete && !today.isFinished {
+        // A rest day has no button, as on the watch: there is nothing to record.
+        let rest = !several && !today.day.items.contains { $0.kind != .checklist }
+        if !rest, several ? today.nextPackName != nil : !today.queue.isComplete && !today.isFinished {
             let next = today.queue.upNext.first
             let running = !elsewhere && today.session != nil && today.queue.doneCount > 0
             Button { launcher.start() } label: {

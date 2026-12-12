@@ -175,11 +175,21 @@ private struct PackControls: View {
     }
 }
 
+/// Finish, Discard workout or Keep going. Discard asks once more, as a list's End does.
 private struct PackEndSheet: View {
     @Environment(PackWorkoutModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var discarding = false
 
     var body: some View {
+        Group {
+            if discarding { discard } else { end }
+        }
+        .screenColumn(top: Metrics.sheetTop)
+        .barTitle(discarding ? "Discard?" : "", .white, close: true)
+    }
+
+    private var end: some View {
         VStack(spacing: pt(4)) {
             Text("End workout?")
                 .role(.title)
@@ -190,16 +200,29 @@ private struct PackEndSheet: View {
                 Task { await model.finish() }
             }
             .buttonStyle(PrimaryButtonStyle(height: 40))
+            Button("Discard workout") { withAnimation(.snappy) { discarding = true } }
+                .buttonStyle(NeutralButtonStyle(height: 34, label: Theme.red, font: .row.weight(.bold).size(14)))
+            Button("Keep going") { dismiss() }
+                .buttonStyle(NeutralButtonStyle(height: 34, font: .row.weight(.bold).size(14)))
+        }
+    }
+
+    private var discard: some View {
+        VStack(spacing: pt(4)) {
+            Text("This session is deleted: nothing is kept here, on your iPhone or in Health.")
+                .role(.detail, Theme.text2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, pt(4))
+            Spacer(minLength: 0)
             Button("Discard") {
                 dismiss()
                 model.discard()
             }
-            .buttonStyle(NeutralButtonStyle(height: 34, label: Theme.red, font: .row.weight(.bold).size(14)))
-            Button("Keep going") { dismiss() }
+            .buttonStyle(PrimaryButtonStyle(tint: Theme.red, height: 38))
+            Button("Keep it") { dismiss() }
                 .buttonStyle(NeutralButtonStyle(height: 34, font: .row.weight(.bold).size(14)))
         }
-        .screenColumn(top: Metrics.sheetTop)
-        .barTitle("", close: true)
     }
 }
 
@@ -375,9 +398,11 @@ private struct IntervalsLiveView: View {
         if model.isPaused { return "Paused" }
         return switch step.phase {
         case .ready: "Get ready"
-        case .work: "Work"
-        case .rest: "Rest · next"
-        case .roundRest: "Round rest · next"
+        case .work: step.side.map { $0 == 1 ? "Work · one side" : "Work · other side" } ?? "Work"
+        // Where the plan calls the time between moves easy (bike or rower), so does the screen.
+        case .rest, .roundRest:
+            model.pack?.note?.localizedCaseInsensitiveContains("easy") == true ? "Easy · next"
+                : step.phase == .rest ? "Rest · next" : "Round rest · next"
         }
     }
 

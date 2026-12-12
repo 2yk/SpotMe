@@ -269,6 +269,18 @@ final class PackTests: StoreTestCase {
         XCTAssertEqual(IntervalSchedule.rounds(completed: 4, of: workout), 2)
     }
 
+    func testATimedMoveDoneEachSideHasAClockForEachSide() {
+        let plank = IntervalWorkout.Move(name: "Side Plank", workSec: 30, perSide: true)
+        let dead = IntervalWorkout.Move(name: "Dead Bug", reps: 10, perSide: true)
+        let workout = IntervalWorkout(style: .core, moves: [plank, dead], restSec: 15, rounds: 1, roundRestSec: 0)
+        let steps = IntervalSchedule.steps(for: workout, ready: 0)
+        XCTAssertEqual(steps.map(\.phase), [.work, .work, .rest, .work])
+        XCTAssertEqual(steps.map(\.side), [1, 2, nil, nil])
+        XCTAssertEqual(steps.map(\.seconds), [30, 30, 15, nil])
+        // Both sides of both moves: 30 + 30, the rest, and ten reps of three seconds twice.
+        XCTAssertEqual(IntervalSchedule.estimatedSeconds(workout), 60 + 15 + 60)
+    }
+
     func testZeroRestsAreLeftOutAndAnEmptyWorkoutHasNoSteps() {
         let a = IntervalWorkout.Move(name: "A", workSec: 20)
         let workout = IntervalWorkout(style: .hiit, moves: [a], restSec: 10, rounds: 3, roundRestSec: 0)

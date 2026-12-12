@@ -137,10 +137,31 @@ public struct WorkoutRecorder {
             sortBy: [SortDescriptor(\.date)]))
     }
 
-    /// Finishes a forgotten session at the last moment anything was logged in it.
+    /// Finishes a forgotten session at the last moment anything was logged in it; a run or circuit, which logs no
+    /// sets, after the time it had been running.
     public func finishAtLastActivity(_ session: WorkoutSession) throws {
         let moments = session.logs.flatMap { log in [log.completedAt].compactMap { $0 } + log.sets.map(\.timestamp) }
-        try finish(session, at: moments.max() ?? session.date)
+        try finish(session, at: moments.max() ?? session.date.addingTimeInterval(session.activeSeconds ?? 0))
+    }
+
+    /// Closes a session that was never finished. A run or circuit cut off within its first minute holds nothing and
+    /// is deleted instead. False when it was deleted.
+    @discardableResult
+    public func closeForgotten(_ session: WorkoutSession) throws -> Bool {
+        if session.kind != .strength, (session.activeSeconds ?? 0) < 60 {
+            try delete(session)
+            return false
+        }
+        try finishAtLastActivity(session)
+        return true
+    }
+
+    /// Runs and circuits never finished, today's included.
+    public func unfinishedActivities() throws -> [WorkoutSession] {
+        try context.fetch(FetchDescriptor<WorkoutSession>(
+            predicate: #Predicate { $0.endedAt == nil && $0.packKind != nil },
+            sortBy: [SortDescriptor(\.date)]))
+            .filter { $0.kind != .strength }
     }
 
     /// Deletes one exercise's log and what is in it, e.g. ramp-ups logged before the exercise was swapped.

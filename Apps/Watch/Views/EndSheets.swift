@@ -36,8 +36,8 @@ struct EndWorkoutSheet: View {
             Button("Keep going") { dismiss() }
                 .buttonStyle(NeutralButtonStyle(height: 32, font: .row.weight(.bold).size(14)))
             Text(workout.savesToHealth
-                 ? "Finish saves it to Health. Discard deletes today's sets, here and on your iPhone."
-                 : "Discard deletes today's sets, here and on your iPhone.")
+                 ? "Finish saves it to Health. Discard deletes this workout's sets, here and on your iPhone."
+                 : "Discard deletes this workout's sets, here and on your iPhone.")
                 .role(.small.weight(.medium), Theme.text3)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

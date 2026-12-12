@@ -61,6 +61,7 @@ final class PackWorkoutModel {
     @ObservationIgnored private var goalWatch: Task<Void, Never>?
     @ObservationIgnored private var goalReached = false
     @ObservationIgnored private var finishing = false
+    @ObservationIgnored private var keeper: Task<Void, Never>?
 
     init(today: TodayModel, health: HealthWorkout? = nil) {
         self.today = today
@@ -105,6 +106,7 @@ final class PackWorkoutModel {
             if done.name == done.activity?.name { done.name = activity.name }
             done.activity = activity
         }
+        closeCutOff()
         do {
             session = try today.recorder.startActivity(done, dayKey: today.dayKey)
         } catch {
@@ -119,6 +121,7 @@ final class PackWorkoutModel {
         movesDone = 0
         goalReached = false
         if done.kind == .intervals { begin(0) } else { watchGoal() }
+        keepTime()
         startHealth(done)
     }
 
@@ -128,6 +131,7 @@ final class PackWorkoutModel {
         cancelAlarms()
         countdown?.pause()
         health.pause()
+        noteTime()
     }
 
     func resume() {
@@ -144,7 +148,11 @@ final class PackWorkoutModel {
 
     /// The step ran out, or Done on a counted move.
     func stepDone() {
-        if step?.phase == .work { movesDone += 1 }
+        // A move done each side counts once both are.
+        if step?.phase == .work, step?.side != 1 {
+            movesDone += 1
+            noteRounds()
+        }
         advance()
     }
 
@@ -173,12 +181,15 @@ final class PackWorkoutModel {
             workoutId = nil
         }
         if let workoutId { session.saveWorkout(workoutId) }
+        // The time noted while it ran gives way to the whole of it.
+        session.activeSeconds = nil
         session.addPart(seconds: seconds, energy: energy, averageHeartRate: average)
         session.distanceMeters = distance
         session.floors = floors
         var rounds: String?
         if let intervals = pack.intervals {
-            let done = IntervalSchedule.rounds(completed: movesDone, of: intervals)
+            // After a relaunch the count of moves is gone; the rounds noted on the session are not.
+            let done = max(IntervalSchedule.rounds(completed: movesDone, of: intervals), session.roundsDone ?? 0)
             session.roundsDone = done
             rounds = "\(done) of \(intervals.rounds)"
         }
@@ -273,6 +284,7 @@ final class PackWorkoutModel {
             return false
         }
         watchGoal()
+        keepTime()
         return true
     }
 
@@ -353,7 +365,41 @@ final class PackWorkoutModel {
         alarms = []
     }
 
+    /// Notes every few seconds how long the session has run, so that one cut off (the app closed with no Health
+    /// workout to bring it back) keeps its time.
+    private func keepTime() {
+        keeper?.cancel()
+        keeper = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(10))
+                guard !Task.isCancelled else { return }
+                self?.noteTime()
+            }
+        }
+    }
+
+    private func noteTime() {
+        guard isRunning, let session else { return }
+        session.activeSeconds = elapsed()
+        try? today.context.save()
+    }
+
+    private func noteRounds() {
+        guard let session, let intervals = pack?.intervals else { return }
+        session.roundsDone = IntervalSchedule.rounds(completed: movesDone, of: intervals)
+        noteTime()
+    }
+
+    /// Before a new run or circuit: closes one cut off earlier. Nothing is recording when this is asked.
+    private func closeCutOff() {
+        for cut in (try? today.recorder.unfinishedActivities()) ?? [] {
+            if (try? today.recorder.closeForgotten(cut)) == true { onSessionFinished?(cut) }
+        }
+    }
+
     private func stopTimers() {
+        keeper?.cancel()
+        keeper = nil
         cancelAlarms()
         goalWatch?.cancel()
         goalWatch = nil

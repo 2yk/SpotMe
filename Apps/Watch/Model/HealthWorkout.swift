@@ -30,6 +30,8 @@ final class HealthWorkout: NSObject {
             switch activity {
             case .outdoorRun: Kind(activity: .running, location: .outdoor)
             case .indoorRun: Kind(activity: .running)
+            case .outdoorWalk: Kind(activity: .walking, location: .outdoor)
+            case .indoorWalk: Kind(activity: .walking)
             case .indoorCycle: Kind(activity: .cycling)
             case .elliptical: Kind(activity: .elliptical)
             case .stairMaster: Kind(activity: .stairClimbing)
