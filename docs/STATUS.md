@@ -4,6 +4,14 @@ Kept by the builder session ("SpotMe - Frontend (Mac Studio)"). Read by `/next`.
 
 ## Now
 
+**Small packs and a packs library, on `packs-1` (12 Dec), built and pushed, not installed.** Asked: "we need to create small packs for workouts and in multiple packs can be done on a day"; asked what was missing, he picked "Split my days into packs" and "A packs library". In the code it is as SPEC "Packs" says: `plan.json` days carry `parts`, the iPhone has a Packs tab, a pack's editor has a switch for each weekday. Which exercise sits in which pack was my grouping (the table in SPEC): he may want it changed.
+
+- **Checks:** `swift test` 269 passed; watch UI tests 27 passed on "Watch 42" (one new: a small pack taken out of turn, finished, checked off, the next put up); the iOS scheme builds. Screenshots: `design/built/packs-2/`.
+- **Not checked:** the library and the Days switches by real taps on the iPhone (screenshots only); anything on real devices.
+- **Next step:** his yes to install it as build 16 on the iPhone and watch (no schema change; copy both stores first).
+
+## Before it: builds 14 and 15
+
 **Build 15 = packs, plan 13 and its figures, on the owner's iPhone and watch since 12 Dec (branch `packs-1`, not merged; "Install on both").** Build 14 went on the same day without the figures. He asked to try it before the Designer's review ("Install in iPhone for me to check"; "For initial phase install the attached plan in the app. Then I will test").
 
 - **Packs** (SPEC, "Packs"): record every workout in SpotMe (it replaces Nike Run Club): outdoor and indoor run, indoor cycle, elliptical, Stair Master, HIIT and core circuits, several workouts in a day.
@@ -31,14 +39,14 @@ Phone screenshots: `Scripts/phone-shot.sh <Board> <launch args>` on the "SpotMe 
 
 ## Next
 
-1. **The owner's test of build 15**, then the Designer's review of `packs-1` (`design/built/plan-13/README.md`, which includes the 40 new figures). He said he has more tasks to add.
+1. **Install the small packs (build 16)** once he says yes, then his test and the Designer's review of `packs-1` (`design/built/packs-2/`, `design/built/plan-13/README.md` with the 40 new figures). He said he has more tasks to add.
 2. **Edge-timer corners.** Open bug on the real Series 10 46 mm: the rest screen's edge line (`Apps/Watch/Style/EdgeTimer.swift`) is cut off at the screen corners. Build and board 3.1A match to the pixel (5 pt line, outer edge 2 pt from the frame, outer corner radius about 47 pt). Simulator screenshots are unmasked rectangles, so they can't show glass clipping, and no public watchOS API returns the display's corner radius. No guessed radius. Wait for the owner's straight-on close-up photo of the rest screen (two corners). If it is ambiguous, build a throwaway calibration screen (hairlines at 0, 2, 4.5 pt inset) as a separate build, only with the owner's OK, never merged to `main`. If the glass hides more than about 2 pt, move the whole line inward and keep the 5 pt weight and the 18% track.
 3. **Small, not blocking** (the Designer, 13 Oct): Plan rows say "/side" where the plan's display says "/leg" (Reverse Lunge, Bulgarian split squat); it predates build 13. Wants a look at `Format` and the Plan row text, and the Designer's word on which one it should be.
 
 ## Waiting
 
-- **The owner's test of build 15** (iPhone and watch, 12 Dec).
-- **The Designer's review of packs and plan 13** (`packs-1`; no Designer session could be reached from here).
+- **The owner's yes to install the small packs**, and his test of build 15 (iPhone and watch, 12 Dec).
+- **The Designer's review of packs, small packs and plan 13** (`packs-1`; no Designer session could be reached from here).
 - **The owner's try-out of build 13**, installed on his iPhone on 13 Oct after the Designer approved it (`design/reviews/14-build-plan-12.md`) and he said yes in the session (Release, SpotMe 1.0 (13), `devicectl device install app`; the build number was bumped to 13 in `project.yml` on top of the approved ae8cbe3). First launch on his phone: `planKeyMigrationReport` = "2 sessions moved" (no plan edits, nothing dropped, no Rearrange mapping to reset), `exerciseRenameReport` = "0 sets in 2 logs" (Push B's warmup and cooldown renamed), `bodyMigrationReport` = 0 body measurements. His watch still had SpotMe 1.0 (10) after the install: the phone's Watch app has to take the update (watch on the charger, near the phone); until then the watch is on plan 11 and the phone moves its sessions when they arrive. Branch `plan-12-build-13` is pushed.
 - **The owner's try-out of build 12**, installed on his iPhone on 13 Oct (Release, SpotMe 1.0 (12), `devicectl device install app`; the embedded watch app installs through the iPhone's Watch app, not confirmed from here). Build 13 contains it. He tries: Swap from the phone (the watch changes within a second or two), Start workout from the phone, Rearrange days (the watch's Today and complication follow), the body log keeps his arm and waist (`bodyMigrationReport`).
 - After build 13 is on his devices: read `planKeyMigrationReport` (and the "Moved workout keys" log line) to tell the Designer what was moved, edited, dropped or reset in his real store. Nothing could be checked from here: his data is on the devices.

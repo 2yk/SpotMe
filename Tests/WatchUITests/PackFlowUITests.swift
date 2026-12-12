@@ -72,6 +72,61 @@ final class PackFlowUITests: XCTestCase {
                       "Leaving a recording list wasn't stopped")
     }
 
+    /// Plan 13's Saturday is three small packs: one can be taken out of turn, and finishing it checks it off and
+    /// puts the next one still to do on Today.
+    func testASmallPackIsFinishedOnItsOwn() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "YES", "-day", "saturday", "-fresh", "YES", "-weeks", "0"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start workout"].waitForExistence(timeout: 10), "No Today")
+        XCTAssertTrue(header(app, "Skills").exists, "The first pack isn't up")
+
+        scrolled(app, to: row(app, "Core C"), "Core C isn't listed").tap()
+        XCTAssertTrue(header(app, "Core C").waitForExistence(timeout: 5), "Core C didn't take the screen")
+        tap(app.buttons["Start workout"], "No Start workout for Core C")
+        tap(app.buttons["Log set"], "No set to log")
+        XCTAssertTrue(app.buttons["Skip rest"].waitForExistence(timeout: 5), "No rest after the set")
+        app.swipeRight()
+        tap(app.buttons["End"], "No End on the controls")
+        tap(app.buttons["Finish"], "End didn't ask")
+        tap(app.buttons["Save"], "No effort sheet")
+        XCTAssertTrue(app.staticTexts["Session finished"].waitForExistence(timeout: 5), "No summary")
+        app.swipeUp()
+        app.swipeUp()
+        tap(app.buttons["Done"], "No Done on the summary")
+
+        XCTAssertTrue(header(app, "Skills").waitForExistence(timeout: 5), "The next pack to do isn't up")
+        XCTAssertTrue(app.buttons["Start workout"].exists, "The next pack can't be started")
+        keepScreenshot("W-Next-pack")
+        let core = scrolled(app, to: row(app, "Core C"), "The finished pack isn't listed")
+        XCTAssertTrue(core.label.hasSuffix("done"), "The finished pack isn't checked off")
+        keepScreenshot("W-Pack-done")
+
+        scrolled(app, to: row(app, "Grip"), "No Grip pack").tap()
+        XCTAssertTrue(header(app, "Grip").waitForExistence(timeout: 5), "Grip didn't take the screen")
+        _ = scrolled(app, to: row(app, "Farmer Carry"), "Grip doesn't show its exercise")
+    }
+
+    /// Kept in the test's results, for the Designer.
+    private func keepScreenshot(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// Scrolls Today down until `element` can be tapped.
+    private func scrolled(_ app: XCUIApplication, to element: XCUIElement, _ message: String) -> XCUIElement {
+        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp() }
+        XCTAssertTrue(element.exists, message)
+        return element
+    }
+
+    /// Today's header: the day, the pack on show and the workout it belongs to, in one button.
+    private func header(_ app: XCUIApplication, _ pack: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Saturday, \(pack)")).firstMatch
+    }
+
     /// - Parameter screen: `packs-end` opens Today scrolled to the packs after the gym workout.
     private func launch(screen: String? = "packs-end") -> XCUIApplication {
         let app = XCUIApplication()

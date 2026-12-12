@@ -29,6 +29,8 @@ struct TodayView: View {
 
     /// Scroll target for the buttons at the end of the list.
     static let endOfList = "end-of-list"
+    /// Scroll target for the day and its button.
+    private static let top = "top-of-list"
 
     var body: some View {
         @Bindable var workout = workout
@@ -36,6 +38,8 @@ struct TodayView: View {
         NavigationStack(path: $path) {
             ScrollViewReader { proxy in
                 list
+                    // Another pack took the list, from a row further down or by finishing one: back to its button.
+                    .onChange(of: today.packId) { proxy.scrollTo(Self.top, anchor: .bottom) }
                     #if DEBUG
                     .task { await ScreenScript.scroll(proxy, today: today) }
                     #endif
@@ -127,7 +131,7 @@ struct TodayView: View {
         List {
             // The day, the live strip and the one big button are one block, 6 pt between them.
             VStack(spacing: pt(6)) {
-                if today.ownPack != nil {
+                if today.isOffDay {
                     Button { leaveList { today.selectPack(nil) } } label: {
                         HStack(spacing: pt(4)) {
                             Image(systemName: "chevron.left").font(.system(size: pt(11), weight: .bold))
@@ -139,7 +143,7 @@ struct TodayView: View {
                     }
                     .buttonStyle(.plain)
                 } else {
-                    ForEach(packsBeforeGym) { packRow($0) }
+                    ForEach(packsBeforeList) { packRow($0) }
                 }
                 if workout.isDayFinished {
                     // Finished: the day, how it went, and what is left to do again.
@@ -173,6 +177,7 @@ struct TodayView: View {
             }
             .listRowBackground(Color.clear)
             .listRowInsets(rowInsets(top: Metrics.rootTop, bottom: pt(-1.5)))
+            .id(Self.top)
 
             if workout.isDayFinished, !openItems.isEmpty {
                 eyebrow("Not done")
@@ -232,10 +237,10 @@ struct TodayView: View {
                 }
             }
 
-            if today.ownPack == nil {
-                if !packsAfterGym.isEmpty {
+            if !today.isOffDay {
+                if !packsBesideList.isEmpty {
                     eyebrow("Also today")
-                    ForEach(packsAfterGym) { pack in
+                    ForEach(packsBesideList) { pack in
                         packRow(pack)
                             .listRowBackground(Color.clear)
                             .listRowInsets(rowInsets())
@@ -287,12 +292,20 @@ struct TodayView: View {
     /// "Monday".
     private var weekdayName: String { today.day.title }
 
-    private var packsBeforeGym: [Pack] {
-        Array(today.packs.prefix { !$0.isMain })
+    /// The packs above the list on show: those ahead of it in the day. On a split day only a run or circuit still
+    /// to do goes there, so the day's button stays near the top whichever small pack is on show.
+    private var packsBeforeList: [Pack] {
+        let shown = today.packId ?? Pack.mainId
+        guard let index = today.packs.firstIndex(where: { $0.id == shown }) else { return [] }
+        return today.packs.prefix(index).filter {
+            !today.isSplit || ($0.kind != .strength && !today.donePacks.contains($0.id))
+        }
     }
 
-    private var packsAfterGym: [Pack] {
-        Array(today.packs.drop { !$0.isMain }.dropFirst())
+    /// Every other pack of the day, listed under the list on show.
+    private var packsBesideList: [Pack] {
+        let above = Set(packsBeforeList.map(\.id) + [today.packId ?? Pack.mainId])
+        return today.packs.filter { !above.contains($0.id) }
     }
 
     private func packRow(_ pack: Pack) -> some View {
@@ -304,7 +317,7 @@ struct TodayView: View {
 
     /// Off a strength list of the user's, to the gym workout or another day; not while its workout records.
     private func leaveList(_ leave: () -> Void) {
-        if let list = today.ownPack, workout.health.isActive {
+        if let list = today.listPack, workout.health.isActive {
             finishFirst = list.name
         } else {
             leave()
@@ -396,7 +409,7 @@ struct TodayView: View {
             return
         }
         path.removeAll()
-        // The complication and the phone start the gym workout.
+        // The complication and the phone start the day's own list, or on a split day the next small pack.
         if url.host == "start", !workout.health.isActive { today.selectPack(nil) }
         let running = workout.isRunning
         // A workout under way stays on its own day; going to today's would drop its screen.

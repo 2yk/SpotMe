@@ -9,7 +9,7 @@ struct RootView: View {
     @State private var tab = RootTab.today
 
     enum RootTab: Hashable {
-        case today, history, plan, settings
+        case today, history, plan, packs, settings
     }
 
     var body: some View {
@@ -22,6 +22,9 @@ struct RootView: View {
             }
             Tab("Plan", systemImage: "list.bullet.rectangle.portrait", value: .plan) {
                 PlanScreen()
+            }
+            Tab("Packs", systemImage: "square.stack.3d.up.fill", value: .packs) {
+                PacksScreen()
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
                 SettingsScreen()
@@ -42,6 +45,7 @@ struct RootView: View {
             case "plan", "editor", "plan-edit", "add", "pack-add", "pack-hiit", "pack-picker", "pack-strength",
                  "pack-cardio":
                 tab = .plan
+            case "packs", "packs-edit", "packs-new": tab = .packs
             case "settings": tab = .settings
             default: break
             }

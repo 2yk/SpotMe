@@ -21,7 +21,7 @@ struct TodayScreen: View {
                     }
                     TodayHero()
                     if today.showsAsToday { StartButton() }
-                    if today.packs.count > 1 { TodayPacksSection { pack = $0 } }
+                    if today.packs.count > 1 || today.isSplit { TodayPacksSection { pack = $0 } }
                     // Only once the body log is in use: a nudge when the two weeks are up.
                     if !measurements.isEmpty, BodyLog.isDue(measurements.map(\.entry)) {
                         Button { measuring = true } label: { BodyLogDue() }
@@ -99,7 +99,8 @@ private struct TodayHero: View {
                 .foregroundStyle(Theme.text2)
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 4) {
-                meta("clock", Theme.text2, day.time)
+                // A small pack says what it holds, not how long it takes.
+                meta(today.isSplit ? "list.bullet" : "clock", Theme.text2, day.time)
                 if today.isDeload {
                     meta("arrow.down", Theme.ember, "Half the sets at 85%")
                 } else {
@@ -137,7 +138,8 @@ private struct TodayHero: View {
     private func meta(_ symbol: String, _ tint: Color, _ text: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: symbol)
-                .font(.system(size: symbol == "clock" ? 14 : 13, weight: symbol == "clock" ? .medium : .bold))
+                .font(.system(size: symbol.hasPrefix("arrow") ? 13 : 14,
+                              weight: symbol.hasPrefix("arrow") ? .bold : .medium))
                 .foregroundStyle(tint)
                 .frame(width: 16)
             Text(text).font(PhoneFont.sub).foregroundStyle(Theme.text2).lineLimit(1)
@@ -208,9 +210,12 @@ private struct StartButton: View {
     @Environment(WatchLauncher.self) private var launcher
 
     var body: some View {
-        if !today.queue.isComplete, !today.isFinished {
+        // On a split day the watch starts the next pack, whichever one this screen shows.
+        let elsewhere = today.isSplit && today.listPack?.name != today.nextPackName
+        if today.isSplit ? today.nextPackName != nil && !today.progress.finished
+            : !today.queue.isComplete && !today.isFinished {
             let next = today.queue.upNext.first
-            let running = today.session != nil && today.queue.doneCount > 0
+            let running = !elsewhere && today.session != nil && today.queue.doneCount > 0
             Button { launcher.start() } label: {
                 if running, let next {
                     VStack(spacing: 0) {
@@ -221,7 +226,7 @@ private struct StartButton: View {
                             .lineLimit(1)
                     }
                 } else {
-                    Text("Start workout")
+                    Text(today.isSplit ? "Start \(today.nextPackName ?? "workout")" : "Start workout")
                 }
             }
             .buttonStyle(PrimaryButtonStyle(height: running ? 64 : 56))

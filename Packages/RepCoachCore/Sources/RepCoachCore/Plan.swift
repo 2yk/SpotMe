@@ -87,8 +87,24 @@ public struct PlanDay: Codable, Hashable, Identifiable, Sendable {
     public var items: [PlanItem]
     /// The plan's own workouts for the day beside the list and the run: its HIIT circuits.
     public var packs: [Pack]?
+    /// The list split into small packs, each done and saved as its own workout. nil: the list is one gym workout.
+    public var parts: [PlanPart]?
 
     public var id: String { key }
+}
+
+/// One small pack of a day's list: a name and which of the day's items it holds. The items themselves, their
+/// sets and their notes are the day's.
+public struct PlanPart: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var name: String
+    public var exerciseIds: [String]
+
+    public init(id: String, name: String, exerciseIds: [String]) {
+        self.id = id
+        self.name = name
+        self.exerciseIds = exerciseIds
+    }
 }
 
 public struct Plan: Codable, Hashable, Sendable {

@@ -135,6 +135,27 @@
             "roundRestSec": 40
           }
         }
+      ],
+      "parts": [
+        {
+          "id": "plan-monday-pull",
+          "name": "Pull",
+          "exerciseIds": [
+            "weights-a-warmup",
+            "weighted-pull-ups",
+            "chest-supported-db-row",
+            "lat-pulldown",
+            "face-pulls"
+          ]
+        },
+        {
+          "id": "plan-monday-press",
+          "name": "Press",
+          "exerciseIds": [
+            "incline-db-press",
+            "seated-db-shoulder-press"
+          ]
+        }
       ]
     },
     {
@@ -282,6 +303,35 @@
           "loadable": false,
           "restSec": 45,
           "kind": "reps"
+        }
+      ],
+      "parts": [
+        {
+          "id": "plan-tuesday-quads-glutes",
+          "name": "Quads & glutes",
+          "exerciseIds": [
+            "weights-b-warmup",
+            "leg-press",
+            "bulgarian-split-squat-dbs",
+            "hip-thrust"
+          ]
+        },
+        {
+          "id": "plan-tuesday-hams-hips",
+          "name": "Hams & hips",
+          "exerciseIds": [
+            "lying-hamstring-curl",
+            "machine-hip-abduction",
+            "machine-hip-adduction"
+          ]
+        },
+        {
+          "id": "plan-tuesday-calves-shins",
+          "name": "Calves & shins",
+          "exerciseIds": [
+            "standing-calf-raise",
+            "tibialis-raise"
+          ]
         }
       ]
     },
@@ -471,6 +521,36 @@
             "roundRestSec": 20
           }
         }
+      ],
+      "parts": [
+        {
+          "id": "plan-wednesday-pull-ups-rows",
+          "name": "Pull-ups & rows",
+          "exerciseIds": [
+            "calisthenics-a-warmup",
+            "max-rep-set",
+            "volume-sets",
+            "chin-ups",
+            "inverted-row"
+          ]
+        },
+        {
+          "id": "plan-wednesday-push-dips",
+          "name": "Push & dips",
+          "exerciseIds": [
+            "dips",
+            "push-up",
+            "pike-push-up"
+          ]
+        },
+        {
+          "id": "plan-wednesday-core-a",
+          "name": "Core A",
+          "exerciseIds": [
+            "ab-wheel-rollout",
+            "hanging-leg-raise"
+          ]
+        }
       ]
     },
     {
@@ -636,6 +716,37 @@
           "loadable": false,
           "restSec": 45,
           "kind": "timed"
+        }
+      ],
+      "parts": [
+        {
+          "id": "plan-thursday-single-leg",
+          "name": "Single-leg",
+          "exerciseIds": [
+            "calisthenics-b-warmup",
+            "pistol-squat",
+            "walking-lunge",
+            "nordic-curl"
+          ]
+        },
+        {
+          "id": "plan-thursday-glutes-calves",
+          "name": "Glutes & calves",
+          "exerciseIds": [
+            "single-leg-glute-bridge",
+            "single-leg-db-calf-raise",
+            "slow-step-down"
+          ]
+        },
+        {
+          "id": "plan-thursday-core-b",
+          "name": "Core B",
+          "exerciseIds": [
+            "copenhagen-plank",
+            "side-plank-with-reach",
+            "band-pallof-press",
+            "hollow-body-hold"
+          ]
         }
       ]
     },
@@ -899,6 +1010,45 @@
             "roundRestSec": 120
           }
         }
+      ],
+      "parts": [
+        {
+          "id": "plan-friday-chest-back",
+          "name": "Chest & back",
+          "exerciseIds": [
+            "weights-c-warmup",
+            "db-bench-press",
+            "single-arm-cable-row",
+            "low-to-high-cable-fly"
+          ]
+        },
+        {
+          "id": "plan-friday-shoulders",
+          "name": "Shoulders",
+          "exerciseIds": [
+            "cable-lateral-raise",
+            "reverse-pec-deck",
+            "db-shrug"
+          ]
+        },
+        {
+          "id": "plan-friday-arms",
+          "name": "Arms",
+          "exerciseIds": [
+            "incline-db-curl",
+            "preacher-curl",
+            "overhead-cable-extension",
+            "rope-pushdown"
+          ]
+        },
+        {
+          "id": "plan-friday-forearms",
+          "name": "Forearms",
+          "exerciseIds": [
+            "wrist-curl",
+            "reverse-curl"
+          ]
+        }
       ]
     },
     {
@@ -1026,6 +1176,34 @@
           "loadable": false,
           "restSec": 45,
           "kind": "reps"
+        }
+      ],
+      "parts": [
+        {
+          "id": "plan-saturday-skills",
+          "name": "Skills",
+          "exerciseIds": [
+            "calisthenics-c-warmup",
+            "l-sit",
+            "wall-handstand-hold"
+          ]
+        },
+        {
+          "id": "plan-saturday-core-c",
+          "name": "Core C",
+          "exerciseIds": [
+            "hanging-knee-to-elbow-twist",
+            "plank-shoulder-tap",
+            "bird-dog",
+            "superman-hold"
+          ]
+        },
+        {
+          "id": "plan-saturday-grip",
+          "name": "Grip",
+          "exerciseIds": [
+            "farmers-carry"
+          ]
         }
       ]
     },

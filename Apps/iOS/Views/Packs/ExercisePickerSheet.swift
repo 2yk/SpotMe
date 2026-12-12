@@ -8,12 +8,15 @@ struct ExercisePickerSheet: View {
         case exercise(PlanItem)
         /// A move typed by hand.
         case named(String)
+        /// A new exercise of the user's own, by name and how it is logged.
+        case new(String, ItemKind)
     }
 
     @Environment(TodayModel.self) private var today
     @Environment(\.dismiss) private var dismiss
     let excluding: Set<String>
     var allowsOwn = false
+    var allowsNew = false
     let onPick: (Pick) -> Void
     @State private var search = ""
     @State private var part = ""
@@ -43,6 +46,13 @@ struct ExercisePickerSheet: View {
                                         + Set(all.map(\.part)).sorted().map { (value: $0, title: $0) })
                         if allowsOwn, !typed.isEmpty {
                             SpotActionRow(title: "Add \"\(typed)\" as your own", icon: "plus") { pick(.named(typed)) }
+                        }
+                        if allowsNew, !typed.isEmpty {
+                            SpotActionRow(title: "New: \(typed), weight and reps", icon: "plus") {
+                                pick(.new(typed, .weighted))
+                            }
+                            SpotActionRow(title: "New: \(typed), reps", icon: "plus") { pick(.new(typed, .reps)) }
+                            SpotActionRow(title: "New: \(typed), timed hold", icon: "plus") { pick(.new(typed, .timed)) }
                         }
                     }
                     LazyVStack(spacing: 0) {

@@ -89,7 +89,8 @@ final class HistoryModel {
     /// - Parameters:
     ///   - plan: as the user has it, edits and names applied (`TodayModel.editedPlan`).
     ///   - library: every exercise, for history of ones taken off every day (`TodayModel.library`).
-    func load(plan: Plan, library: [PlanItem], context: ModelContext) {
+    ///   - planPacks: the plan's packs, for how long the list of one of its sessions was.
+    func load(plan: Plan, planPacks: PlanPacks, library: [PlanItem], context: ModelContext) {
         let calendar = Self.calendar
         let store = HistoryStore(context: context)
         var seen = Set<String>()
@@ -128,8 +129,9 @@ final class HistoryModel {
             let name = session.isMain
                 ? retired ?? day?.headline ?? session.dayKey.capitalized
                 : session.packName ?? "Workout"
-            // The list's length: the day's, or the user's pack's as it stands.
-            let listed = session.isMain ? day?.items.count : session.packId.flatMap { packs[$0]?.items?.count }
+            // The list's length: the day's, or the pack's as it stands.
+            let listed = session.isMain ? day?.items.count
+                : session.packId.flatMap { (packs[$0] ?? planPacks.pack($0))?.items?.count }
             return SessionRow(session: session, name: name,
                               minutes: seconds.flatMap { $0 >= 60 ? Int(($0 / 60).rounded()) : nil },
                               kcal: session.energyKcal.map { Int($0.rounded()) }, effort: session.effort,

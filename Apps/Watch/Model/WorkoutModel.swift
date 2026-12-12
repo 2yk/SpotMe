@@ -384,14 +384,20 @@ final class WorkoutModel {
             onSessionFinished?(session)
         }
         partStart = nil
-        finishedSession = today.session
+        let finished = today.session
+        finishedSession = finished
         finishedWorkoutId = workoutId
-        let sets = today.session?.countedSetCount ?? 0
+        let sets = finished?.countedSetCount ?? 0
         pendingSummary = Summary(title: today.day.headline, savedToHealth: workoutId != nil, duration: duration,
                                  averageHeartRate: average, energy: energy, sets: sets)
-        today.refresh()
+        // On a split day the next pack takes Today's place.
+        if today.isSplit, !today.isOffDay {
+            today.selectPack(nil)
+        } else {
+            today.refresh()
+        }
         // The first time it starts from the last rated workout; after Start again, from the first answer.
-        effortPrompt = EffortPrompt(initial: today.session?.effort ?? today.lastEffort() ?? 5)
+        effortPrompt = EffortPrompt(initial: finished?.effort ?? today.lastEffort() ?? 5)
     }
 
     /// The summary of a finished day, for the Finished card: what the session kept (time, energy, average heart
@@ -463,8 +469,7 @@ final class WorkoutModel {
         partStart = nil
         autoStartFailed = false
         today.clearWaiting()
-        // Swaps are the gym workout's: discarding a pack leaves them.
-        if today.packId == nil { today.clearSwaps() }
+        today.clearSwaps()
     }
 
     // MARK: Swap
@@ -513,7 +518,7 @@ final class WorkoutModel {
         let saving = today.settings.healthWorkouts
         guard saving || health.access == .allowed else { return }
         Task {
-            let started = await health.start(today.packId == nil ? .gym : .ownStrength)
+            let started = await health.start(today.ownPack == nil ? .gym : .ownStrength)
             onStartAttempted?()
             autoStartFailed = !started
             if started, pausedHere { health.pause() }

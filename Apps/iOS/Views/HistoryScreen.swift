@@ -122,7 +122,7 @@ struct HistoryScreen: View {
     }
 
     private func load() {
-        model.load(plan: today.editedPlan, library: today.library, context: context)
+        model.load(plan: today.editedPlan, planPacks: today.planPacks, library: today.library, context: context)
         export = SetsExport.current(context: context, today: today)
     }
 }

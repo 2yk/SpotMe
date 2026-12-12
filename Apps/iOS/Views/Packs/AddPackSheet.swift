@@ -1,13 +1,14 @@
 import SwiftUI
 import RepCoachCore
 
-/// Add workout, from Plan: a new run or other cardio, HIIT, core or strength workout; one of yours from another
-/// day; or a ready-made circuit to start from.
+/// Add workout: a new run or other cardio, HIIT, core or strength pack, or a ready-made circuit to start from.
+/// From a day on Plan, also one of yours or one of the plan's packs that isn't on the day.
 struct AddPackSheet: View {
     @Environment(TodayModel.self) private var today
     @Environment(PhoneSync.self) private var sync
     @Environment(\.dismiss) private var dismiss
-    let dayKey: String
+    /// The day it adds to; nil from the library.
+    let dayKey: String?
     /// The new pack being filled in, in this same sheet.
     @State var draft: Pack?
 
@@ -37,6 +38,14 @@ struct AddPackSheet: View {
                             }
                         }
                     }
+                    if !planned.isEmpty {
+                        DepthSection(title: "From the plan") {
+                            ForEach(planned, id: \.pack.id) { entry in
+                                row(entry.pack, detail: "\(entry.day) · \(entry.pack.summary)") { add(entry.pack) }
+                                if entry.pack.id != planned.last?.pack.id { DepthDivider() }
+                            }
+                        }
+                    }
                     DepthSection(title: "Ready-made") {
                         ForEach(Pack.starters) { starter in
                             row(starter) {
@@ -53,7 +62,7 @@ struct AddPackSheet: View {
                 .padding(.bottom, 32)
             }
             .scrollIndicators(.hidden)
-            SpotSheetBar(title: "Add workout", onLeading: { dismiss() })
+            SpotSheetBar(title: dayKey == nil ? "New pack" : "Add workout", onLeading: { dismiss() })
         }
         .background(Theme.sheet)
         .sheetSurface()
@@ -67,13 +76,27 @@ struct AddPackSheet: View {
             .buttonStyle(RowPressStyle())
     }
 
-    /// The user's packs that aren't on this day yet.
+    private var onDay: Set<String> {
+        Set(dayKey.map { today.planEdits.packIds(on: $0, planned: today.planPacks) } ?? [])
+    }
+
+    /// The user's packs that aren't on this day yet. The library lists them itself.
     private var others: [Pack] {
-        let onDay = Set(today.planEdits.packIds(on: dayKey, planned: today.planPacks))
+        guard dayKey != nil else { return [] }
         return today.planEdits.packs.values.filter { !onDay.contains($0.id) }.sorted { $0.name < $1.name }
     }
 
+    /// The plan's packs that aren't on this day, with the day each comes from.
+    private var planned: [(day: String, pack: Pack)] {
+        guard dayKey != nil else { return [] }
+        let onDay = onDay
+        return today.plan.days.flatMap { day in
+            today.planPacks.shelf(on: day.key).filter { !onDay.contains($0.id) }.map { (day.title, today.dressed($0)) }
+        }
+    }
+
     private func add(_ pack: Pack) {
+        guard let dayKey else { return }
         today.editPlan { $0.addPack(pack.id, to: dayKey, planned: today.planPacks) }
         sync.sendContext()
         dismiss()
@@ -86,7 +109,7 @@ struct AddPackSheet: View {
          Pack(id: "", name: "HIIT", kind: .intervals, intervals: IntervalWorkout(style: .hiit, restSec: 30, rounds: 4))),
         ("Core", "A short circuit of core moves",
          Pack(id: "", name: "Core", kind: .intervals, intervals: IntervalWorkout(style: .core))),
-        ("Strength list", "Calisthenics or any exercises, logged set by set",
+        ("Strength pack", "Calisthenics or any exercises, logged set by set",
          Pack(id: "", name: "Calisthenics", kind: .strength, items: [])),
     ]
 }

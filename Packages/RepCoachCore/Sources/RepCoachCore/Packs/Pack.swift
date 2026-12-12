@@ -69,7 +69,10 @@ public struct Pack: Codable, Hashable, Identifiable, Sendable {
             return "\(rounds) · \(moves) · ~\(IntervalSchedule.estimatedMinutes(intervals)) min"
         case .strength:
             guard let items else { return "" }
-            return items.count == 1 ? "1 exercise" : "\(items.count) exercises"
+            // A warmup ticked off isn't counted as an exercise.
+            let trained = items.filter { $0.kind != .checklist }.count
+            let count = trained == 0 ? items.count : trained
+            return count == 1 ? "1 exercise" : "\(count) exercises"
         }
     }
 

@@ -26,7 +26,11 @@ struct PlanItemEditor: View {
     private var overrides: ExerciseOverrides { settings?.overrides ?? ExerciseOverrides() }
     private var effective: PlanItem { item.applying(overrides) }
     private var hasReps: Bool { item.kind == .weighted || item.kind == .reps }
-    private var isOnDay: Bool { today.planEdits.itemIds(for: day).contains(exerciseId) }
+    /// On the day's one gym workout. A split day's packs are changed in their own editor.
+    private var isOnDay: Bool {
+        today.planEdits.packIds(on: day.key, planned: today.planPacks).contains(Pack.mainId)
+            && today.planEdits.itemIds(for: day).contains(exerciseId)
+    }
     /// Where the day stands now: the weekday its workout was rearranged to.
     private var dayTitle: String { today.plan.days.first { $0.key == day.key }?.title ?? day.title }
 

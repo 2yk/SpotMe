@@ -36,19 +36,21 @@ extension ScreenScript {
             }
         }
         let run = today.packs.first { $0.kind == .cardio }
+        // A list the user made, not one of the plan's small packs.
+        let own = today.packs.first { $0.kind == .strength && today.planEdits.packs[$0.id] != nil }
         let hiit = Pack.starters[1], core = Pack.starters[0]
         // The plan's own circuit on the day shown.
         let circuit = today.packs.first { $0.kind == .intervals }
         switch screen {
         case "own-pack":
-            if let own = today.packs.first(where: { $0.kind == .strength && !$0.isMain }) { today.selectPack(own.id) }
+            if let own { today.selectPack(own.id) }
         case "own-running":
-            if let own = today.packs.first(where: { $0.kind == .strength && !$0.isMain }) {
+            if let own {
                 today.selectPack(own.id)
                 workout.health.pretendRunning(heartRate: 118, minutes: 5)
             }
         case "own-set":
-            if let own = today.packs.first(where: { $0.kind == .strength && !$0.isMain }) {
+            if let own {
                 today.selectPack(own.id)
                 if let first = today.queue.upNext.first {
                     workout.open(first)

@@ -6,16 +6,22 @@ import RepCoachCore
 struct PackEditor: View {
     @Environment(TodayModel.self) private var today
     @Environment(PhoneSync.self) private var sync
-    let dayKey: String
+    /// The day it was opened from; nil from the library.
+    let dayKey: String?
     let onClose: () -> Void
     @State private var pack: Pack
+    /// The day keys it is on.
+    @State private var onDays: Set<String> = []
+    @State private var startDays: Set<String> = []
+    private let original: Pack
     @State private var picking = false
     /// The exercise of a strength list whose numbers are open.
     @State private var expanded: String?
     @State private var confirmingDelete = false
 
-    init(pack: Pack, dayKey: String, onClose: @escaping () -> Void) {
+    init(pack: Pack, dayKey: String?, onClose: @escaping () -> Void) {
         _pack = State(initialValue: pack)
+        original = pack
         self.dayKey = dayKey
         self.onClose = onClose
     }
@@ -32,6 +38,7 @@ struct PackEditor: View {
                     case .intervals: circuit
                     case .strength: exercises
                     }
+                    days
                     if today.planEdits.packs[pack.id] != nil {
                         SpotFormGroup(footnotes: ["It comes off every day. Sessions you've done stay in History."]) {
                             SpotActionRow(title: "Delete workout", color: Theme.pulse) { confirmingDelete = true }
@@ -48,6 +55,7 @@ struct PackEditor: View {
         }
         .background(Theme.sheet)
         .sheetSurface()
+        .onAppear(perform: readDays)
         .confirmationDialog("Delete \(pack.name)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 today.editPlan { $0.deletePack(pack.id) }
@@ -57,7 +65,7 @@ struct PackEditor: View {
         }
         .sheet(isPresented: $picking) {
             ExercisePickerSheet(excluding: pack.kind == .strength ? Set((pack.items ?? []).map(\.exerciseId)) : [],
-                                allowsOwn: pack.kind == .intervals, onPick: add)
+                                allowsOwn: pack.kind == .intervals, allowsNew: pack.kind == .strength, onPick: add)
         }
         #if DEBUG
         .task {
@@ -71,7 +79,7 @@ struct PackEditor: View {
         switch pack.kind {
         case .cardio: "Cardio"
         case .intervals: pack.intervals?.style.name ?? "Intervals"
-        case .strength: "Strength list"
+        case .strength: "Strength pack"
         }
     }
 
@@ -87,9 +95,42 @@ struct PackEditor: View {
     private func save() {
         var saved = pack
         saved.name = pack.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        today.editPlan { $0.savePack(saved, on: dayKey, planned: today.planPacks) }
+        today.editPlan { edits in
+            var id = saved.id
+            // A plan's pack that only moves between days stays the plan's.
+            if saved != original || original.id.isEmpty {
+                // Exercises made here are the user's own from now on.
+                for item in saved.items ?? [] where item.exerciseId.hasPrefix("custom-") {
+                    if edits.custom[item.exerciseId] == nil { edits.custom[item.exerciseId] = item }
+                }
+                id = edits.savePack(saved, on: dayKey, planned: today.planPacks)
+            }
+            if onDays != startDays { edits.setDays(onDays, of: id, planned: today.planPacks) }
+        }
         sync.sendContext()
         onClose()
+    }
+
+    // MARK: Days
+
+    private func readDays() {
+        guard startDays.isEmpty, onDays.isEmpty else { return }
+        // Each day's run has the same id, so a run is on the day it was opened from.
+        let held = original.id.isEmpty || original.id == Pack.runId
+            ? dayKey.map { [$0] } ?? []
+            : today.planEdits.days(holding: original.id, planned: today.planPacks)
+        startDays = Set(held)
+        onDays = startDays
+    }
+
+    private var days: some View {
+        SpotFormGroup(title: "Days", footnotes: onDays.isEmpty ? ["Not on any day. It can still be started from Other workout on the watch."] : []) {
+            ForEach(today.plan.days) { day in
+                SpotSwitchRow(title: day.title, isOn: Binding(
+                    get: { onDays.contains(day.key) },
+                    set: { on in if on { onDays.insert(day.key) } else { onDays.remove(day.key) } }))
+            }
+        }
     }
 
     // MARK: Cardio
@@ -285,21 +326,25 @@ struct PackEditor: View {
 
     @ViewBuilder
     private func numbers(_ item: PlanItem, at index: Int) -> some View {
-        SpotStepperRow(title: "Sets", value: number(index, \.sets, 3), range: 1...10, step: 1, text: { "\($0)" },
-                       decrementLabel: "Fewer sets", incrementLabel: "More sets")
+        if item.kind != .checklist {
+            SpotStepperRow(title: "Sets", value: number(index, \.sets, 3), range: 1...10, step: 1, text: { "\($0)" },
+                           decrementLabel: "Fewer sets", incrementLabel: "More sets")
+        }
         if item.kind == .timed {
             SpotStepperRow(title: "Seconds, low", value: number(index, \.secMin, 30),
                            range: 5...max(5, item.secMax ?? 600), step: 5, text: { "\($0)" })
             SpotStepperRow(title: "Seconds, high", value: number(index, \.secMax, 45),
                            range: max(5, item.secMin ?? 5)...600, step: 5, text: { "\($0)" })
-        } else {
+        } else if item.kind == .weighted || item.kind == .reps {
             SpotStepperRow(title: "Reps, low", value: number(index, \.repMin, 8),
                            range: 1...max(1, item.repMax ?? 50), step: 1, text: { "\($0)" })
             SpotStepperRow(title: "Reps, high", value: number(index, \.repMax, 12),
                            range: max(1, item.repMin ?? 1)...50, step: 1, text: { "\($0)" })
         }
-        SpotStepperRow(title: "Rest", value: number(index, \.restSec, 90), range: 15...600, step: 15,
-                       text: { Format.clock($0) }, decrementLabel: "Shorter", incrementLabel: "Longer")
+        if item.kind != .checklist {
+            SpotStepperRow(title: "Rest", value: number(index, \.restSec, 90), range: 15...600, step: 15,
+                           text: { Format.clock($0) }, decrementLabel: "Shorter", incrementLabel: "Longer")
+        }
         if index > 0 {
             SpotActionRow(title: "Move up", icon: "arrow.up") { pack.items?.swapAt(index, index - 1) }
         }
@@ -322,6 +367,12 @@ struct PackEditor: View {
 
     private func add(_ pick: ExercisePickerSheet.Pick) {
         switch pick {
+        case .new(let name, let kind):
+            let taken = Set(today.library.map(\.exerciseId) + (pack.items ?? []).map(\.exerciseId))
+                .union((try? today.history.loggedExerciseIds()) ?? [])
+            let item = PlanItem(name: name, exerciseId: PlanEdits.newExerciseId(name: name, taken: taken),
+                                group: "Exercises", kind: kind, increment: kind == .weighted ? 2.5 : nil)
+            pack.items = (pack.items ?? []) + [prescribed(item)]
         case .named(let name):
             intervals.wrappedValue.moves.append(move(name: name, item: nil))
         case .exercise(let item):

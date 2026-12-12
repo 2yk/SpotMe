@@ -104,11 +104,12 @@ struct SessionScreen: View {
     /// The day's exercises in plan order with what was logged, and the names of the ones with nothing logged.
     private var exercises: ([Done], [String]) {
         let session = row.session
-        // The list it was done from: the day's gym workout (of the plan at the time), or a strength pack.
+        // The list it was done from: the day's gym workout (of the plan at the time), or a strength pack, the
+        // user's or the plan's.
         let plan = session.date < Plan.bundledSince ? Plan.previousGym ?? today.editedPlan : today.editedPlan
         let listed = session.isMain
             ? plan.days.first { $0.key == session.dayKey }?.items
-            : session.packId.flatMap { today.planEdits.packs[$0]?.items }
+            : session.packId.flatMap { (today.planEdits.packs[$0] ?? today.planPacks.pack($0))?.items }
         var used = Set<PersistentIdentifier>()
         var done: [Done] = []
         var missed: [String] = []
