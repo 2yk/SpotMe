@@ -161,7 +161,7 @@ public struct SessionPayload: Codable, Equatable, Sendable {
             insert(entry, order: entry.order, into: session, context: context)
         }
         // A session from a device still on plan 11's weekday keys is stored under the workout it was done in.
-        if let plan = try? Plan.bundled() { PlanKeyMigration.relocate(session, plan: plan) }
+        PlanKeyMigration.relocate(session)
         try context.save()
         return session
     }

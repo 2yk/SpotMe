@@ -10,6 +10,7 @@ struct TodayScreen: View {
     @Environment(WatchLauncher.self) private var launcher
     @State private var detail: SlotRef?
     @State private var measuring = false
+    @State private var pack: Pack?
 
     var body: some View {
         NavigationStack {
@@ -20,6 +21,7 @@ struct TodayScreen: View {
                     }
                     TodayHero()
                     if today.showsAsToday { StartButton() }
+                    if today.packs.count > 1 { TodayPacksSection { pack = $0 } }
                     // Only once the body log is in use: a nudge when the two weeks are up.
                     if !measurements.isEmpty, BodyLog.isDue(measurements.map(\.entry)) {
                         Button { measuring = true } label: { BodyLogDue() }
@@ -48,6 +50,7 @@ struct TodayScreen: View {
             .sheet(item: $detail) { slot in
                 ExerciseSheet(slotId: slot.id)
             }
+            .sheet(item: $pack) { PackDetailSheet(pack: $0) }
             .sheet(isPresented: $measuring) {
                 AddMeasurementSheet(last: measurements.first)
             }
@@ -58,7 +61,12 @@ struct TodayScreen: View {
                 Text(launcher.problem ?? "")
             }
             #if DEBUG
-            .task { await PhoneScript.today(today: today, detail: $detail) }
+            .task {
+                await PhoneScript.today(today: today, detail: $detail)
+                if LaunchOptions.screen == "pack-detail" {
+                    pack = today.packs.first { $0.kind == .intervals }
+                }
+            }
             #endif
         }
     }
@@ -84,8 +92,8 @@ private struct TodayHero: View {
             Text(day.headline)
                 .font(.system(size: 36, weight: .heavy, design: .rounded))
                 .padding(.top, 2)
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
+                .lineLimit(day.headlineLines)
+                .minimumScaleFactor(0.6)
             Text(day.subtitle)
                 .font(.system(size: 15, weight: .semibold, design: .rounded))
                 .foregroundStyle(Theme.text2)

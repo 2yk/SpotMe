@@ -4,14 +4,14 @@ import XCTest
 final class PlanTests: XCTestCase {
 
     func testBundledPlanLoads() throws {
-        let plan = try Plan.bundled()
+        let plan = try Plan.previous()
         XCTAssertEqual(plan.planVersion, 12)
         XCTAssertEqual(plan.days.count, 7)
         XCTAssertEqual(Set(plan.days.map(\.weekday)), Set(1...7))
     }
 
     func testEveryWeightedItemHasAPrescription() throws {
-        let plan = try Plan.bundled()
+        let plan = try Plan.previous()
         for day in plan.days {
             for item in day.items where item.kind == .weighted {
                 XCTAssertNotNil(Prescription(item: item), "\(day.key): \(item.name)")
@@ -20,7 +20,7 @@ final class PlanTests: XCTestCase {
     }
 
     func testItemIdsUniqueWithinEachDay() throws {
-        let plan = try Plan.bundled()
+        let plan = try Plan.previous()
         for day in plan.days {
             let ids = day.items.map(\.exerciseId)
             XCTAssertEqual(ids.count, Set(ids).count, day.key)
@@ -28,7 +28,7 @@ final class PlanTests: XCTestCase {
     }
 
     func testMondayStartsWithRunThenPullUps() throws {
-        let monday = try XCTUnwrap(try Plan.bundled().day(forWeekday: 2))
+        let monday = try XCTUnwrap(try Plan.previous().day(forWeekday: 2))
         XCTAssertEqual(monday.items.first?.name, "Recovery Run")
         let pullUps = try XCTUnwrap(monday.items.first { $0.exerciseId == "weighted-pull-ups" })
         XCTAssertEqual(pullUps.sessionsAtTopToProgress, 2)
@@ -36,7 +36,7 @@ final class PlanTests: XCTestCase {
     }
 
     func testWithoutRunsDropsOnlyTheRuns() throws {
-        let plan = try Plan.bundled()
+        let plan = try Plan.previous()
         let runs = plan.days.flatMap(\.items).filter(\.isRun).map(\.exerciseId)
         XCTAssertEqual(runs, ["recovery-run", "speed-intervals", "recovery-run", "tempo-run"])
 
@@ -50,7 +50,7 @@ final class PlanTests: XCTestCase {
     }
 
     func testWithoutRunsTakesTheRunOutOfFocusAndTime() throws {
-        let gym = try Plan.bundled().withoutRuns()
+        let gym = try Plan.previous().withoutRuns()
         XCTAssertEqual(gym.days.map { "\($0.focus) | \($0.time)" }, [
             "Pull A · Strength & Thickness | ~65 min gym",
             "Legs · Run-Supportive | ~55 min gym",
@@ -63,7 +63,7 @@ final class PlanTests: XCTestCase {
     }
 
     func testDeloadEverySixthWeek() throws {
-        let plan = try Plan.bundled()
+        let plan = try Plan.previous()
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "Asia/Kolkata")!
         let start = cal.date(from: DateComponents(year: 2026, month: 9, day: 28))!
@@ -75,7 +75,7 @@ final class PlanTests: XCTestCase {
 
     /// Only the weighted pull-ups add their logged weight to bodyweight, which ramp-up sets need to know.
     func testOnlyWeightedPullUpsAddToBodyweight() throws {
-        let flagged = try Plan.bundled().days.flatMap(\.items).filter { $0.bodyweightBase == true }
+        let flagged = try Plan.previous().days.flatMap(\.items).filter { $0.bodyweightBase == true }
         XCTAssertEqual(flagged.map(\.exerciseId), ["weighted-pull-ups"])
 
         let without = #"{"name":"Row","exerciseId":"row","group":"","kind":"weighted"}"#

@@ -1,69 +1,49 @@
 import Foundation
 import SwiftData
 
-/// Plan 12 (13 Oct 2026) moved workouts between weekday keys. A key names a workout, and everything stored under
-/// one belongs to that workout: key "friday" was Push B and is now Legs B, Push B is "saturday", and "sunday" is
-/// Full Rest (plan 11's Long Run + Mobility + Core B left the week). This moves what was stored under the old
-/// meaning to the key of the workout it was done in:
+/// Brings what was stored on an earlier plan in line with the one that ships.
 ///
-/// - **Sessions** are told apart by what was logged in them: a "friday" session of Push B's exercises becomes
-///   "saturday", a "saturday" session of Full Rest's ticks becomes "sunday". Looking at the content makes it safe
-///   to run any number of times, and to run on a session that arrives from a device still on the old plan.
-/// - **Plan edits** carry the plan version of their keys (`PlanEdits.planKeys`) and move once.
+/// - **Sessions** logged on plan 11 (before 13 Oct 2026) sit under the weekday keys workouts had then: key "friday"
+///   was Push B and is "saturday" from plan 12, and "sunday" is Full Rest. They are told apart by what was logged
+///   in them, so this is safe to run any number of times and on a session that arrives from the other device.
+/// - **Plan edits** carry the plan version they were made on (`PlanEdits.planKeys`). Changes to days made before
+///   plan 13 describe workouts that are gone, so they are cleared once; the user's exercises and packs stay.
 public enum PlanKeyMigration {
     public struct Report: Equatable, Sendable {
         /// Sessions given the key of the workout they were done in.
         public var sessions = 0
-        /// Edited exercise lists moved to the key of their workout.
-        public var listsMoved = 0
-        /// Exercises dropped from edited lists because plan 12 took them out of the week, and the whole edited
-        /// list of plan 11's Sunday.
-        public var exercisesDropped = 0
-        /// Exercises put in place of a removed one in an edited list (weighted plank for the Copenhagen plank,
-        /// seated cable row for the single-arm row, the barbell bench at the head of Wednesday).
-        public var exercisesReplaced = 0
+        /// Changed days (exercise lists or workouts of a day) cleared because a new plan replaced them.
+        public var daysCleared = 0
         /// The Rearrange days mapping was reset to the plan's own.
         public var scheduleReset = false
 
         public init() {}
 
-        public var isEmpty: Bool {
-            sessions == 0 && listsMoved == 0 && exercisesDropped == 0 && exercisesReplaced == 0 && !scheduleReset
-        }
+        public var isEmpty: Bool { sessions == 0 && daysCleared == 0 && !scheduleReset }
 
-        /// "2 sessions moved, 1 edited list moved, 3 exercises dropped, Rearrange days reset"
+        /// "2 sessions moved, 3 changed days cleared, Rearrange days reset"
         public var summary: String {
             var parts: [String] = []
             if sessions > 0 { parts.append("\(sessions) session\(sessions == 1 ? "" : "s") moved") }
-            if listsMoved > 0 { parts.append("\(listsMoved) edited list\(listsMoved == 1 ? "" : "s") moved") }
-            if exercisesReplaced > 0 { parts.append("\(exercisesReplaced) exercise\(exercisesReplaced == 1 ? "" : "s") replaced") }
-            if exercisesDropped > 0 { parts.append("\(exercisesDropped) exercise\(exercisesDropped == 1 ? "" : "s") dropped") }
+            if daysCleared > 0 { parts.append("\(daysCleared) changed day\(daysCleared == 1 ? "" : "s") cleared") }
             if scheduleReset { parts.append("Rearrange days reset") }
             return parts.joined(separator: ", ")
         }
     }
 
-    /// Where a workout went: sessions and edits under `from` that belong to the workout now at `to`.
+    /// Where a workout went: sessions under `from` that belong to the workout now at `to`.
     static let moves: [(from: String, to: String)] = [("friday", "saturday"), ("saturday", "sunday")]
 
-    /// Exercises plan 12 took out of the week (the Copenhagen plank and the single-arm row are replaced where
-    /// they stood; plan 11's Sunday went with its workout).
-    static let removed: Set<String> = [
-        "copenhagen-plank", "single-arm-cable-row", "long-run", "90-90-hip-flow", "thoracic-rotations",
-        "pigeon-pose", "couch-stretch", "doorway-pec-overhead-lat-stretch", "pallof-press", "suitcase-carry",
-        "ab-wheel-rollout-knees", "side-plank-with-reach", "l-sit-progression",
-    ]
+    /// Sessions from this day on can't be plan 11's: both devices have had plan 12 since 13 Oct.
+    static let lastPlan11Day = DateComponents(calendar: Calendar(identifier: .gregorian),
+                                              year: 2026, month: 11, day: 1).date!
 
-    /// `plan` is the plan as shipped (runs included).
     @discardableResult
-    public static func run(in context: ModelContext, plan: Plan) throws -> Report {
+    public static func run(in context: ModelContext) throws -> Report {
         var report = Report()
-        report.sessions = try moveSessions(in: context, plan: plan)
+        report.sessions = try moveSessions(in: context)
         try migrateEdits(in: context, report: &report)
-        if report.sessions + report.listsMoved + report.exercisesDropped + report.exercisesReplaced > 0
-            || report.scheduleReset {
-            try context.save()
-        }
+        if !report.isEmpty { try context.save() }
         return report
     }
 
@@ -84,9 +64,10 @@ public enum PlanKeyMigration {
 
     /// Gives `session` the key of the workout it was done in. Returns whether it moved.
     @discardableResult
-    public static func relocate(_ session: WorkoutSession, plan: Plan) -> Bool {
+    public static func relocate(_ session: WorkoutSession) -> Bool {
         // A pack's session is kept under the day it was done on, whatever its exercises are.
-        guard session.isMain, let move = moves.first(where: { $0.from == session.dayKey }),
+        guard session.isMain, session.date < lastPlan11Day, let plan = Plan.previousGym,
+              let move = moves.first(where: { $0.from == session.dayKey }),
               belongs(loggedIds(session), from: move.from, to: move.to, plan: plan) else { return false }
         session.dayKey = move.to
         return true
@@ -94,12 +75,12 @@ public enum PlanKeyMigration {
 
     /// Moves sessions to the key of the workout they were done in. Returns how many.
     @discardableResult
-    public static func moveSessions(in context: ModelContext, plan: Plan) throws -> Int {
+    public static func moveSessions(in context: ModelContext) throws -> Int {
         var moved = 0
         for move in moves {
             let from = move.from
             let sessions = try context.fetch(FetchDescriptor<WorkoutSession>(predicate: #Predicate { $0.dayKey == from }))
-            for session in sessions where relocate(session, plan: plan) { moved += 1 }
+            for session in sessions where relocate(session) { moved += 1 }
         }
         return moved
     }
@@ -126,8 +107,8 @@ public enum PlanKeyMigration {
 }
 
 extension PlanEdits {
-    /// These edits on plan 12's workout keys; edits already on them come back as they are. Edits that came from
-    /// the other device on plan 11's keys are moved the same way.
+    /// These edits on the current plan; edits already on it come back as they are. Edits that came from the other
+    /// device on an earlier plan are cleared the same way.
     public func onCurrentPlanKeys() -> PlanEdits {
         var report = PlanKeyMigration.Report()
         return onCurrentPlanKeys(report: &report)
@@ -137,50 +118,11 @@ extension PlanEdits {
         guard planKeys < Self.currentPlanKeys else { return self }
         var next = self
         next.planKeys = Self.currentPlanKeys
-
-        var lists: [String: [String]] = [:]
-        for (key, ids) in days {
-            switch key {
-            case "friday": lists["saturday"] = ids; report.listsMoved += 1
-            case "saturday": lists["sunday"] = ids; report.listsMoved += 1
-            case "sunday": report.exercisesDropped += ids.count
-            default: lists[key] = ids
-            }
-        }
-
-        // Where plan 12 put another exercise in the place of a removed one, the edited list gets it in the same
-        // place; the barbell bench leads Wednesday ahead of the incline press.
-        func replace(_ old: String, with new: String, on key: String) {
-            guard var ids = lists[key], let index = ids.firstIndex(of: old) else { return }
-            ids[index] = new
-            var seen = Set<String>()
-            lists[key] = ids.filter { seen.insert($0).inserted }
-            report.exercisesReplaced += 1
-        }
-        replace("copenhagen-plank", with: "weighted-plank", on: "tuesday")
-        replace("single-arm-cable-row", with: "seated-cable-row", on: "thursday")
-        if var ids = lists["wednesday"], !ids.contains("barbell-bench-press") {
-            let index = ids.firstIndex(of: "incline-db-press")
-                ?? ids.firstIndex { !$0.hasSuffix("-warmup") } ?? ids.count
-            ids.insert("barbell-bench-press", at: index)
-            lists["wednesday"] = ids
-            report.exercisesReplaced += 1
-        }
-
-        for (key, ids) in lists {
-            let kept = ids.filter { !PlanKeyMigration.removed.contains($0) }
-            if kept.count != ids.count {
-                report.exercisesDropped += ids.count - kept.count
-                lists[key] = kept
-            }
-        }
-        next.days = lists
-
-        // A mapping made on plan 11 moved workouts that have changed since.
-        if !schedule.isEmpty {
-            next.schedule = [:]
-            report.scheduleReset = true
-        }
+        report.daysCleared += Set(days.keys).union(dayPacks.keys).count
+        report.scheduleReset = report.scheduleReset || !schedule.isEmpty
+        next.days = [:]
+        next.dayPacks = [:]
+        next.schedule = [:]
         return next
     }
 }

@@ -82,7 +82,7 @@ final class TodayQueueTests: XCTestCase {
     let t0 = Date(timeIntervalSince1970: 1_790_000_000)
 
     override func setUpWithError() throws {
-        monday = try XCTUnwrap(try Plan.bundled().day(forWeekday: 2)).items
+        monday = try XCTUnwrap(try Plan.previous().day(forWeekday: 2)).items
     }
 
     func ids(_ items: [PlanItem]) -> [String] { items.map(\.exerciseId) }
@@ -169,7 +169,7 @@ final class TodayQueueTests: XCTestCase {
     }
 
     func testSupersetComesUpAsAPair() throws {
-        let pushB = try XCTUnwrap(try Plan.bundled().day(forWeekday: 7)).items
+        let pushB = try XCTUnwrap(try Plan.previous().day(forWeekday: 7)).items
         let pair = ["bayesian-cable-curl", "cable-overhead-extension"]
 
         let queue = TodayQueue(items: pushB, statuses: [:], promoted: "cable-overhead-extension")

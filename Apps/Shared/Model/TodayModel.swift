@@ -12,8 +12,8 @@ final class TodayModel {
     /// rearranged to, in Monday to Sunday order. Items are the plan's own. Today, the day strips and the watch's
     /// day list look days up here.
     private(set) var plan: Plan
-    /// The plan's runs as packs, by day key.
-    @ObservationIgnored let runs: [String: Pack]
+    /// The plan's own packs: its runs and HIIT circuits.
+    @ObservationIgnored let planPacks: PlanPacks
     let context: ModelContext
     @ObservationIgnored let settingsStore: SettingsStore
     @ObservationIgnored var calendar = Calendar.current
@@ -61,12 +61,12 @@ final class TodayModel {
     /// False once the user picks another day, so midnight doesn't move them.
     private var followsToday: Bool
 
-    init(plan shipped: Plan, runs: [String: Pack] = [:], context: ModelContext, settings: SettingsStore,
+    init(plan shipped: Plan, planPacks: PlanPacks = PlanPacks(), context: ModelContext, settings: SettingsStore,
          dayKey: String? = nil) {
         // Today's workout is the one the user's weekdays put on today.
         let plan = PlanEdits.load(from: context).scheduled(shipped)
         self.shippedPlan = shipped
-        self.runs = runs
+        self.planPacks = planPacks
         self.plan = plan
         self.context = context
         self.settingsStore = settings
@@ -203,7 +203,7 @@ final class TodayModel {
         }
         update(\.editedPlan, edited)
         guard let planned = edited.days.first(where: { $0.key == dayKey }) else { return }
-        update(\.packs, planEdits.packs(on: planned, runs: runs))
+        update(\.packs, planEdits.packs(on: planned, planned: planPacks))
         update(\.donePacks, (try? recorder.donePackIds(for: dayKey, on: .now)) ?? [])
         // Today's swaps stand in the plan's slots; everything below then works on the swapped-in exercises. A
         // pack of the user's takes the plan day's place, with its own list and no swaps.

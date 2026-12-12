@@ -209,6 +209,9 @@ final class HealthWorkout: NSObject {
         session?.resume()
     }
 
+    /// What a workout picked up after a relaunch was recording, until the app has gone back to it.
+    @ObservationIgnored var recovered: HKWorkoutActivityType?
+
     /// Picks the workout back up after the system relaunched the app mid-session.
     func recover() async {
         do {
@@ -216,6 +219,7 @@ final class HealthWorkout: NSObject {
             let builder = session.associatedWorkoutBuilder()
             attach(session, builder)
             startedAt = session.startDate
+            recovered = session.workoutConfiguration.activityType
             if session.state == .paused {
                 pausedElapsed = builder.elapsedTime
                 state = .paused

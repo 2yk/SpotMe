@@ -4,7 +4,7 @@ import SwiftData
 
 /// Rearranging the days: a workout keeps its key (history is keyed on it) and takes another weekday.
 final class PlanScheduleTests: StoreTestCase {
-    let plan = try! Plan.bundled().withoutRuns()
+    let plan = try! Plan.previous().withoutRuns()
 
     // Calendar weekdays: Monday 2 … Saturday 7, Sunday 1.
     let monday = 2, tuesday = 3, wednesday = 4, saturday = 7, sunday = 1

@@ -3,7 +3,7 @@ import SwiftData
 @testable import RepCoachCore
 
 final class PlanEditsTests: XCTestCase {
-    let plan = try! Plan.bundled().withoutRuns()
+    let plan = try! Plan.previous().withoutRuns()
 
     var monday: PlanDay { plan.days.first { $0.key == "monday" }! }
     var thursday: PlanDay { plan.days.first { $0.key == "thursday" }! }

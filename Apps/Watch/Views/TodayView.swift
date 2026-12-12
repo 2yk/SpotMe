@@ -128,7 +128,7 @@ struct TodayView: View {
             // The day, the live strip and the one big button are one block, 6 pt between them.
             VStack(spacing: pt(6)) {
                 if today.ownPack != nil {
-                    Button { today.selectPack(nil) } label: {
+                    Button { leaveList { today.selectPack(nil) } } label: {
                         HStack(spacing: pt(4)) {
                             Image(systemName: "chevron.left").font(.system(size: pt(11), weight: .bold))
                             Text("All of \(weekdayName)").role(.eyebrow, Theme.text2)
@@ -143,7 +143,7 @@ struct TodayView: View {
                 }
                 if workout.isDayFinished {
                     // Finished: the day, how it went, and what is left to do again.
-                    DayLine(day: today.day, isDeload: today.isDeload) { choosingDay = true }
+                    DayLine(day: today.day, isDeload: today.isDeload) { leaveList { choosingDay = true } }
                     FinishedCard(detail: finishedDetail) { workout.summary = workout.finishedSummary() }
                     if !openItems.isEmpty {
                         StartAgainButton(left: openItems.count) {
@@ -158,10 +158,10 @@ struct TodayView: View {
                 } else {
                     if workout.health.isActive {
                         RunningHeader(day: today.day, isDeload: today.isDeload, paused: workout.isPaused) {
-                            choosingDay = true
+                            leaveList { choosingDay = true }
                         }
                     } else {
-                        DayHeader(day: today.day, isDeload: today.isDeload) { choosingDay = true }
+                        DayHeader(day: today.day, isDeload: today.isDeload) { leaveList { choosingDay = true } }
                     }
                     if !isRestDay {
                         StartButton(started: workout.hasStarted, paused: workout.isPaused, next: workout.currentName) {
@@ -300,6 +300,15 @@ struct TodayView: View {
             PackRow(pack: pack, done: today.donePacks.contains(pack.id))
         }
         .buttonStyle(RowButtonStyle())
+    }
+
+    /// Off a strength list of the user's, to the gym workout or another day; not while its workout records.
+    private func leaveList(_ leave: () -> Void) {
+        if let list = today.ownPack, workout.health.isActive {
+            finishFirst = list.name
+        } else {
+            leave()
+        }
     }
 
     /// A pack was tapped: a list of exercises takes Today's place, anything else opens its ready screen.
@@ -536,7 +545,7 @@ private struct DayHeader: View {
                             .background(Capsule().fill(Theme.ember))
                     }
                 }
-                Text(day.headline).role(.titleXL).lineLimit(2).minimumScaleFactor(0.8)
+                Text(day.headline).role(.titleXL).lineLimit(day.headlineLines).minimumScaleFactor(0.6)
                 Text(day.subtitle)
                     .role(.detail, Theme.text2)
                     .lineLimit(1)

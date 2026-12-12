@@ -17,17 +17,17 @@ public struct PlanEdits: Codable, Hashable, Sendable {
     /// weekday → workout key. A weekday not listed has the workout the plan puts there. The listed and unlisted
     /// workouts must still fill the seven weekdays once each; anything else is ignored.
     public var schedule: [Int: String]
-    /// The plan version whose workout keys `days` and `schedule` use. Plan 12 moved Push B from "friday" to
-    /// "saturday" and put Legs B on Friday, so edits saved before it (no value here: version 11) are moved to the
-    /// new keys by `PlanKeyMigration`. New edits are made on the current keys.
+    /// The plan version `days`, `dayPacks` and `schedule` were made on. Plan 13 replaced every day's workout, so
+    /// changes to days saved before it (no value here: version 11) are cleared by `PlanKeyMigration`. The user's
+    /// exercises and packs stay.
     public var planKeys: Int
     /// The user's own packs (cardio, intervals, their own strength lists), by id.
     public var packs: [String: Pack]
     /// By dayKey: the day's pack ids in order, for the days whose packs the user changed.
     public var dayPacks: [String: [String]]
 
-    /// The plan version whose workout keys new edits use.
-    public static let currentPlanKeys = 12
+    /// The plan version new edits are made on.
+    public static let currentPlanKeys = 13
 
     public init(days: [String: [String]] = [:], custom: [String: PlanItem] = [:], schedule: [Int: String] = [:],
                 packs: [String: Pack] = [:], dayPacks: [String: [String]] = [:]) {
@@ -40,7 +40,7 @@ public struct PlanEdits: Codable, Hashable, Sendable {
     }
 
     /// Edits saved before the weekdays could be rearranged have no schedule; edits saved before plan 12 have no
-    /// `planKeys`, and use plan 11's workout keys.
+    /// `planKeys`.
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         days = try container.decodeIfPresent([String: [String]].self, forKey: .days) ?? [:]
@@ -119,14 +119,15 @@ public struct PlanEdits: Codable, Hashable, Sendable {
         setItemIds(ids, for: day)
     }
 
-    /// Back to the plan's own list for `day`.
+    /// Back to the plan's own list for `day`, and to its own packs. The user's packs stay saved.
     public mutating func reset(_ day: PlanDay) {
         days[day.key] = nil
+        dayPacks[day.key] = nil
     }
 
-    /// Whether `day`'s list differs from the plan's.
+    /// Whether `day`'s list or its packs differ from the plan's.
     public func isEdited(_ day: PlanDay) -> Bool {
-        days[day.key] != nil
+        days[day.key] != nil || dayPacks[day.key] != nil
     }
 
     /// `day`'s ids that still resolve to an exercise, in order: the day as shown.

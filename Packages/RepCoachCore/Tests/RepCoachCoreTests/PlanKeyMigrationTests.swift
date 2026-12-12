@@ -5,7 +5,7 @@ import SwiftData
 /// Plan 12 moved Push B from key "friday" to "saturday", Full Rest from "saturday" to "sunday", and put Legs B on
 /// Friday: what was stored under the old meaning of a key follows its workout.
 final class PlanKeyMigrationTests: StoreTestCase {
-    let plan = try! Plan.bundled()
+    let plan = try! Plan.previous()
 
     /// Plan 11's Rearrange days and edits: no `planKeys`, plan 11's keys.
     let oldEdits = """
@@ -20,7 +20,7 @@ final class PlanKeyMigrationTests: StoreTestCase {
     @discardableResult
     func migrate() throws -> PlanKeyMigration.Report {
         try IdMigration.run(in: context)
-        return try PlanKeyMigration.run(in: context, plan: plan)
+        return try PlanKeyMigration.run(in: context)
     }
 
     func keys() throws -> [String: [String]] {
@@ -114,6 +114,16 @@ final class PlanKeyMigrationTests: StoreTestCase {
         XCTAssertEqual(stored.dayKey, "saturday")
     }
 
+    func testASessionLoggedOnTheNewPlanIsNeverMoved() throws {
+        // Weights C on a plan 13 Friday holds Push B's DB Bench Press and none of Legs B: still Friday's.
+        let date = calendar.date(byAdding: .day, value: 6, to: Plan.bundledSince)!
+        let session = try logSession("db-bench-press", on: date, dayKey: "friday", [(22.5, 10)])
+
+        XCTAssertEqual(try migrate().sessions, 0)
+        XCTAssertFalse(PlanKeyMigration.relocate(session))
+        XCTAssertEqual(session.dayKey, "friday")
+    }
+
     // MARK: Plan edits
 
     func saveOldEdits() throws {
@@ -121,50 +131,57 @@ final class PlanKeyMigrationTests: StoreTestCase {
         try context.save()
     }
 
-    func testEditsMoveWithTheirWorkoutAndTheRemovedExercisesGo() throws {
+    func testChangedDaysFromAnEarlierPlanAreCleared() throws {
         try saveOldEdits()
 
         let report = try migrate()
         let edits = PlanEdits.load(from: context)
 
-        XCTAssertEqual(edits.planKeys, 12)
-        XCTAssertEqual(edits.days["saturday"], ["saturday-warmup", "db-bench-press"], "Push B's edited list")
-        XCTAssertEqual(edits.days["sunday"], ["nothing-structured"], "Full Rest's list, not plan 11's Sunday list")
-        XCTAssertNil(edits.days["friday"], "Legs B starts from the plan")
-        XCTAssertEqual(edits.days["tuesday"], ["tuesday-warmup", "weighted-plank"])
-        XCTAssertEqual(edits.days["thursday"], ["max-rep-set", "seated-cable-row"])
-        XCTAssertEqual(edits.days["wednesday"], ["wednesday-warmup", "barbell-bench-press", "incline-db-press"])
-        XCTAssertTrue(edits.schedule.isEmpty, "A mapping made on plan 11's workouts is reset")
-
-        XCTAssertEqual(report.listsMoved, 2)
-        XCTAssertEqual(report.exercisesReplaced, 3)
-        XCTAssertEqual(report.exercisesDropped, 3, "Sunday's two and the Pallof press moved onto Wednesday")
+        XCTAssertEqual(edits.planKeys, 13)
+        XCTAssertTrue(edits.days.isEmpty)
+        XCTAssertTrue(edits.schedule.isEmpty)
+        XCTAssertEqual(report.daysCleared, 6)
         XCTAssertTrue(report.scheduleReset)
     }
 
-    func testEditsAreMovedOnce() throws {
+    func testBuild13sEditsKeepTheUsersExercisesAndPacks() throws {
+        var old = PlanEdits(days: ["friday": ["hack-squat", "custom-walk"]],
+                            custom: ["custom-walk": PlanItem(name: "Walk", exerciseId: "custom-walk",
+                                                             group: "Legs", kind: .timed)],
+                            packs: ["pack-core": Pack(id: "pack-core", name: "Core", kind: .intervals)],
+                            dayPacks: ["monday": ["main", "pack-core"]])
+        old.planKeys = 12
+        try old.save(to: context)
+
+        XCTAssertEqual(try migrate().daysCleared, 2)
+
+        let edits = PlanEdits.load(from: context)
+        XCTAssertEqual(edits.custom, old.custom)
+        XCTAssertEqual(edits.packs, old.packs)
+        XCTAssertTrue(edits.days.isEmpty && edits.dayPacks.isEmpty)
+    }
+
+    func testEditsAreClearedOnce() throws {
         try saveOldEdits()
         try migrate()
 
-        // After the move the user edits Legs B; the next launch leaves it where it is.
+        // The user changes a day of the new plan; the next launch leaves it as it is.
+        let plan = try Plan.bundled().withoutRuns()
         var edits = PlanEdits.load(from: context)
-        let legs = try XCTUnwrap(plan.days.first { $0.key == "friday" })
-        edits.remove("tibialis-raise", from: legs)
+        edits.remove("face-pulls", from: try XCTUnwrap(plan.days.first { $0.key == "monday" }))
         edits.swapWorkouts(on: 2, and: 3, plan: plan)
         try edits.save(to: context)
 
         XCTAssertTrue(try migrate().isEmpty)
-        let again = PlanEdits.load(from: context)
-        XCTAssertEqual(again.days["friday"], legs.items.map(\.exerciseId).filter { $0 != "tibialis-raise" })
-        XCTAssertEqual(again.schedule, [2: "tuesday", 3: "monday"])
+        XCTAssertEqual(PlanEdits.load(from: context), edits)
     }
 
-    func testNewEditsAreOnTheCurrentKeys() {
+    func testNewEditsAreOnTheCurrentPlan() {
         XCTAssertEqual(PlanEdits().planKeys, PlanEdits.currentPlanKeys)
         XCTAssertEqual(PlanEdits().onCurrentPlanKeys(), PlanEdits())
     }
 
-    func testEditsFromAPhoneStillOnPlan11AreMovedWhenTheWatchStoresThem() throws {
+    func testEditsFromAPhoneStillOnAnEarlierPlanAreClearedWhenTheWatchStoresThem() throws {
         let sent = SyncContext(settings: TrainingSettings(), overrides: [:],
                                plan: try JSONDecoder().decode(PlanEdits.self, from: Data(oldEdits.utf8)))
         XCTAssertEqual(sent.plan.planKeys, 11)
@@ -172,8 +189,8 @@ final class PlanKeyMigrationTests: StoreTestCase {
         try sent.applyPlan(to: context)
 
         let stored = PlanEdits.load(from: context)
-        XCTAssertEqual(stored.planKeys, 12)
-        XCTAssertEqual(stored.days["saturday"]?.last, "db-bench-press")
+        XCTAssertEqual(stored.planKeys, 13)
+        XCTAssertTrue(stored.days.isEmpty)
         XCTAssertTrue(stored.schedule.isEmpty)
     }
 }

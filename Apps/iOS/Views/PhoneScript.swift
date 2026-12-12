@@ -72,6 +72,12 @@ enum PhoneScript {
             if let row = model.sessions.first(where: { $0.isFinished }) ?? model.sessions.first {
                 path.wrappedValue = [.session(row.id)]
             }
+        case "pack-session":
+            // `-item intervals` for the newest circuit rather than the newest run or other cardio.
+            let kind: Pack.Kind = LaunchOptions.item == "intervals" ? .intervals : .cardio
+            if let row = model.sessions.first(where: { $0.session.kind == kind }) {
+                path.wrappedValue = [.session(row.id)]
+            }
         case "exercise":
             let id = LaunchOptions.item ?? model.exercises.first(where: { $0.item.kind == .weighted })?.id
             if let id { path.wrappedValue = [.exercise(id)] }

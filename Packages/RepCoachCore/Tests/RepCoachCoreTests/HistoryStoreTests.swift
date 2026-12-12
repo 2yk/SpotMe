@@ -79,7 +79,7 @@ final class HistoryStoreTests: StoreTestCase {
 
     /// SPEC acceptance check 1, at the data level: 5 × 5 at 15 kg on two Mondays → 17.5 kg on the third.
     func testWeightedPullUpsProgressAfterTwoCleanMondays() throws {
-        let item = try XCTUnwrap(try Plan.bundled().day(forWeekday: 2)?.items.first { $0.exerciseId == "weighted-pull-ups" })
+        let item = try XCTUnwrap(try Plan.previous().day(forWeekday: 2)?.items.first { $0.exerciseId == "weighted-pull-ups" })
         let p = try XCTUnwrap(Prescription(item: item))
 
         XCTAssertEqual(ProgressionEngine.firstTarget(for: p, history: try history.history(for: item.exerciseId)).reason,

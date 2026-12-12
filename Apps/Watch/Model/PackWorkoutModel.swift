@@ -241,16 +241,24 @@ final class PackWorkoutModel {
 
     // MARK: Relaunch
 
-    /// The system relaunched the app with a workout running. A cardio session carries on; an interval session
-    /// can't find its place again, so it is finished and saved.
+    /// The system relaunched the app with a workout running. A cardio session carries on, a strength list comes
+    /// back on Today, and an interval session, which can't find its place again, is finished and saved. The gym
+    /// workout is `WorkoutModel`'s.
     func restore() {
-        guard pack == nil, health.isActive else { return }
+        guard pack == nil, health.isActive, let recorded = health.recovered else { return }
+        health.recovered = nil
+        guard recorded != .traditionalStrengthTraining else { return }
         let unfinished = (try? today.context.fetch(FetchDescriptor<WorkoutSession>(
             predicate: #Predicate { $0.endedAt == nil && $0.packKind != nil },
             sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
+        let list = recorded == .functionalStrengthTraining
         guard let found = unfinished.first(where: {
-            $0.kind != .strength && today.calendar.isDateInToday($0.date)
+            ($0.kind == .strength) == list && today.calendar.isDateInToday($0.date)
         }) else { return }
+        if list {
+            today.selectPack(found.packId)
+            return
+        }
         session = found
         pack = found.intervalPack ?? Pack(id: found.packId ?? "", name: found.packName ?? "Cardio", kind: .cardio,
                                           activity: found.cardioActivity)

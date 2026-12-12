@@ -2,7 +2,7 @@ import XCTest
 @testable import RepCoachCore
 
 final class TrainingSettingsTests: XCTestCase {
-    let plan = try! Plan.bundled()
+    let plan = try! Plan.previous()
     let calendar: Calendar = {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "Asia/Kolkata")!
@@ -74,7 +74,7 @@ final class DemoDataTests: StoreTestCase {
 
     func testSeedsWeeksOfProgressAndTodaysSession() throws {
         let today = sept(27, hour: 9)
-        try DemoData.seed(context, plan: try Plan.bundled(), weeks: 8, today: today, calendar: calendar,
+        try DemoData.seed(context, plan: try Plan.previous(), weeks: 8, today: today, calendar: calendar,
                           inProgress: "monday")
 
         let session = try XCTUnwrap(try recorder.session(for: "monday", on: today))

@@ -66,12 +66,12 @@ enum StoreBuild13 {
 
 final class PackTests: StoreTestCase {
     private var shipped: Plan!
-    private var runs: [String: Pack]!
+    private var planPacks: PlanPacks!
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        shipped = try Plan.bundled()
-        runs = shipped.runPacks()
+        shipped = try Plan.previous()
+        planPacks = shipped.planPacks()
     }
 
     private func day(_ key: String) throws -> PlanDay {
@@ -86,72 +86,72 @@ final class PackTests: StoreTestCase {
     // MARK: The plan's runs
 
     func testThePlansRunsBecomeOutdoorRunPacks() {
-        XCTAssertEqual(Set(runs.keys), ["monday", "tuesday", "thursday", "saturday"])
-        XCTAssertEqual(runs["monday"]?.name, "Recovery Run")
-        XCTAssertEqual(runs["monday"]?.activity, .outdoorRun)
-        XCTAssertEqual(runs["monday"]?.goalMinutes, 30)
-        XCTAssertEqual(runs["tuesday"]?.goalMinutes, 22)
-        XCTAssertEqual(runs["thursday"]?.goalMinutes, 31)
-        XCTAssertEqual(runs["saturday"]?.goalMinutes, 35)
-        XCTAssertTrue(runs["monday"]?.note?.contains("Zone 1") == true)
+        XCTAssertEqual(Set(planPacks.runs.keys), ["monday", "tuesday", "thursday", "saturday"])
+        XCTAssertEqual(planPacks.runs["monday"]?.name, "Recovery Run")
+        XCTAssertEqual(planPacks.runs["monday"]?.activity, .outdoorRun)
+        XCTAssertEqual(planPacks.runs["monday"]?.goalMinutes, 30)
+        XCTAssertEqual(planPacks.runs["tuesday"]?.goalMinutes, 22)
+        XCTAssertEqual(planPacks.runs["thursday"]?.goalMinutes, 31)
+        XCTAssertEqual(planPacks.runs["saturday"]?.goalMinutes, 35)
+        XCTAssertTrue(planPacks.runs["monday"]?.note?.contains("Zone 1") == true)
     }
 
     // MARK: A day's packs
 
     func testADayWithARunHasItBeforeTheGymWorkout() throws {
         let edits = PlanEdits()
-        XCTAssertEqual(edits.packs(on: try day("monday"), runs: runs).map(\.id), ["run", "main"])
-        XCTAssertEqual(edits.packs(on: try day("monday"), runs: runs).map(\.name), ["Recovery Run", "Pull A"])
-        XCTAssertEqual(edits.packs(on: try day("wednesday"), runs: runs).map(\.id), ["main"])
+        XCTAssertEqual(edits.packs(on: try day("monday"), planned: planPacks).map(\.id), ["run", "main"])
+        XCTAssertEqual(edits.packs(on: try day("monday"), planned: planPacks).map(\.name), ["Recovery Run", "Pull A"])
+        XCTAssertEqual(edits.packs(on: try day("wednesday"), planned: planPacks).map(\.id), ["main"])
     }
 
     func testSeveralPacksCanBeAddedReorderedAndTakenOff() throws {
         var edits = PlanEdits()
         let hiit = edits.savePack(Pack(id: "", name: "HIIT", kind: .intervals,
-                                       intervals: IntervalWorkout(style: .hiit)), runs: runs)
+                                       intervals: IntervalWorkout(style: .hiit)), planned: planPacks)
         XCTAssertEqual(hiit, "pack-hiit")
-        edits.savePack(calisthenics, on: "monday", runs: runs)
-        edits.addPack(hiit, to: "monday", runs: runs)
-        XCTAssertEqual(edits.packIds(on: "monday", runs: runs), ["run", "main", "pack-calisthenics", "pack-hiit"])
+        edits.savePack(calisthenics, on: "monday", planned: planPacks)
+        edits.addPack(hiit, to: "monday", planned: planPacks)
+        XCTAssertEqual(edits.packIds(on: "monday", planned: planPacks), ["run", "main", "pack-calisthenics", "pack-hiit"])
 
-        edits.setPackIds(["main", "run", "pack-hiit"], on: "monday", runs: runs)
-        XCTAssertEqual(edits.packIds(on: "monday", runs: runs), ["main", "run", "pack-hiit"])
+        edits.setPackIds(["main", "run", "pack-hiit"], on: "monday", planned: planPacks)
+        XCTAssertEqual(edits.packIds(on: "monday", planned: planPacks), ["main", "run", "pack-hiit"])
 
-        edits.removePack("run", from: "monday", runs: runs)
-        edits.removePack("main", from: "monday", runs: runs)
-        XCTAssertEqual(edits.packIds(on: "monday", runs: runs), ["main", "pack-hiit"],
+        edits.removePack("run", from: "monday", planned: planPacks)
+        edits.removePack("main", from: "monday", planned: planPacks)
+        XCTAssertEqual(edits.packIds(on: "monday", planned: planPacks), ["main", "pack-hiit"],
                        "the gym workout can't be taken off a day")
 
         edits.deletePack(hiit)
-        XCTAssertEqual(edits.packIds(on: "monday", runs: runs), ["main"])
+        XCTAssertEqual(edits.packIds(on: "monday", planned: planPacks), ["main"])
         XCTAssertNil(edits.packs[hiit])
     }
 
     func testThePlansOwnListClearsTheChange() {
         var edits = PlanEdits()
-        edits.removePack("run", from: "monday", runs: runs)
+        edits.removePack("run", from: "monday", planned: planPacks)
         XCTAssertFalse(edits.isEmpty)
-        edits.addPack("run", to: "monday", runs: runs)
-        XCTAssertEqual(edits.packIds(on: "monday", runs: runs), ["main", "run"])
-        edits.setPackIds(["run", "main"], on: "monday", runs: runs)
+        edits.addPack("run", to: "monday", planned: planPacks)
+        XCTAssertEqual(edits.packIds(on: "monday", planned: planPacks), ["main", "run"])
+        edits.setPackIds(["run", "main"], on: "monday", planned: planPacks)
         XCTAssertTrue(edits.isEmpty)
     }
 
     func testEditingThePlansRunMakesItTheUsersInTheSamePlace() throws {
         var edits = PlanEdits()
-        var run = try XCTUnwrap(runs["monday"])
+        var run = try XCTUnwrap(planPacks.runs["monday"])
         run.activity = .indoorRun
         run.goalMinutes = 25
-        let id = edits.savePack(run, on: "monday", runs: runs)
+        let id = edits.savePack(run, on: "monday", planned: planPacks)
         XCTAssertEqual(id, "pack-recovery-run")
-        XCTAssertEqual(edits.packIds(on: "monday", runs: runs), [id, "main"])
+        XCTAssertEqual(edits.packIds(on: "monday", planned: planPacks), [id, "main"])
         XCTAssertEqual(edits.packs[id]?.activity, .indoorRun)
-        XCTAssertEqual(edits.packIds(on: "tuesday", runs: runs), ["run", "main"])
+        XCTAssertEqual(edits.packIds(on: "tuesday", planned: planPacks), ["run", "main"])
     }
 
     func testPacksSurviveSavingAndOldEditsDecodeWithNone() throws {
         var edits = PlanEdits()
-        edits.savePack(calisthenics, on: "friday", runs: runs)
+        edits.savePack(calisthenics, on: "friday", planned: planPacks)
         try edits.save(to: context)
         XCTAssertEqual(PlanEdits.load(from: context), edits)
 
@@ -166,7 +166,7 @@ final class PackTests: StoreTestCase {
     func testEachPackHasItsOwnSession() throws {
         let gym = try recorder.startSession(for: "monday", on: sept(7), isDeload: false)
         let own = try recorder.startSession(for: "monday", on: sept(7, hour: 7), isDeload: false, pack: calisthenics)
-        let run = try recorder.startActivity(try XCTUnwrap(runs["monday"]), dayKey: "monday", on: sept(7, hour: 5))
+        let run = try recorder.startActivity(try XCTUnwrap(planPacks.runs["monday"]), dayKey: "monday", on: sept(7, hour: 5))
         XCTAssertNotEqual(gym.id, own.id)
         XCTAssertEqual(try recorder.session(for: "monday", on: sept(7))?.id, gym.id,
                        "the run started earlier is not the gym workout")
@@ -198,17 +198,31 @@ final class PackTests: StoreTestCase {
         XCTAssertEqual(try history.countedSetTimestamps().count, 1)
     }
 
+    func testResettingADayUndoesItsPackChangesAndKeepsThePacks() throws {
+        let monday = try day("monday")
+        var edits = PlanEdits()
+        let id = edits.savePack(Pack.starters[1].asNew, on: "monday", planned: planPacks)
+        edits.removePack(Pack.runId, from: "monday", planned: planPacks)
+        XCTAssertTrue(edits.isEdited(monday))
+
+        edits.reset(monday)
+
+        XCTAssertFalse(edits.isEdited(monday))
+        XCTAssertEqual(edits.packIds(on: "monday", planned: planPacks), [Pack.runId, Pack.mainId])
+        XCTAssertNotNil(edits.packs[id])
+    }
+
     func testAPacksSessionKeepsItsDayKey() throws {
         // Push B's exercises under "friday" would move a gym session to "saturday"; a pack's stays.
         let pushB = try XCTUnwrap(shipped.days.first { $0.key == "saturday" }?.items.first { $0.kind == .weighted })
         let own = try recorder.startSession(for: "friday", on: sept(11), isDeload: false, pack: calisthenics)
         _ = try recorder.log(for: pushB.exerciseId, in: own)
-        XCTAssertFalse(PlanKeyMigration.relocate(own, plan: shipped))
+        XCTAssertFalse(PlanKeyMigration.relocate(own))
         XCTAssertEqual(own.dayKey, "friday")
     }
 
     func testACardioSessionTravelsToTheOtherDevice() throws {
-        let run = try recorder.startActivity(try XCTUnwrap(runs["monday"]), dayKey: "monday", on: sept(7))
+        let run = try recorder.startActivity(try XCTUnwrap(planPacks.runs["monday"]), dayKey: "monday", on: sept(7))
         run.distanceMeters = 5200
         run.activeSeconds = 1878
         run.floors = 4
@@ -226,7 +240,7 @@ final class PackTests: StoreTestCase {
     }
 
     func testAFinishedRunIsOneRowOfTheCSV() throws {
-        let run = try recorder.startActivity(try XCTUnwrap(runs["monday"]), dayKey: "monday", on: sept(7))
+        let run = try recorder.startActivity(try XCTUnwrap(planPacks.runs["monday"]), dayKey: "monday", on: sept(7))
         run.distanceMeters = 5200
         run.activeSeconds = 1878.4
         try recorder.setEffort(4, on: run)
@@ -321,9 +335,18 @@ final class PackTests: StoreTestCase {
         XCTAssertNil(session.distanceMeters)
         XCTAssertEqual(session.log(for: "hammer-curl")?.orderedSets.map(\.loggedSet), [LoggedSet(weight: 12.5, reps: 11)])
 
-        let run = try recorder.startActivity(try XCTUnwrap(runs["monday"]), dayKey: "monday", on: sept(7, hour: 8))
+        let run = try recorder.startActivity(try XCTUnwrap(planPacks.runs["monday"]), dayKey: "monday", on: sept(7, hour: 8))
         run.distanceMeters = 3000
         try context.save()
         XCTAssertEqual(try recorder.sessions(for: "monday", on: sept(7)).count, 2)
+    }
+}
+
+private extension Pack {
+    /// A starter as the editor saves it: a new pack of the user's.
+    var asNew: Pack {
+        var copy = self
+        copy.id = ""
+        return copy
     }
 }

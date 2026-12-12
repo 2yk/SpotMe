@@ -213,7 +213,7 @@ final class ProgressionEngineTests: XCTestCase {
         XCTAssertEqual(ProgressionEngine.rampUpRole(dayItems: [item(.weighted)], index: 0), .small, "no rest set")
 
         // The real week: pull-ups lead Monday, the barbell bench leads Wednesday.
-        let plan = try Plan.bundled()
+        let plan = try Plan.previous()
         func role(_ day: String, _ id: String) -> RampUpRole? {
             let items = plan.days.first { $0.key == day }!.items
             return ProgressionEngine.rampUpRole(dayItems: items, index: items.firstIndex { $0.exerciseId == id }!)

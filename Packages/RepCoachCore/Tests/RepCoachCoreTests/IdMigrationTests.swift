@@ -8,7 +8,7 @@ final class IdMigrationTests: StoreTestCase {
     let new = "machine-chest-press"
 
     func testThePlanHasOneMachineChestPress() throws {
-        let items = try Plan.bundled().days.flatMap(\.items)
+        let items = try Plan.previous().days.flatMap(\.items)
         XCTAssertNil(items.first { $0.exerciseId == old })
         let chest = try XCTUnwrap(items.first { $0.exerciseId == new })
         XCTAssertEqual(chest.name, "Machine Chest Press")

@@ -37,8 +37,11 @@ struct RootView: View {
         #if DEBUG
         .task {
             switch LaunchOptions.screen ?? LaunchOptions.tab {
-            case "history", "exercise", "body", "body-warning", "body-add", "body-point", "session": tab = .history
-            case "plan", "editor", "plan-edit", "add": tab = .plan
+            case "history", "exercise", "body", "body-warning", "body-add", "body-point", "session", "pack-session":
+                tab = .history
+            case "plan", "editor", "plan-edit", "add", "pack-add", "pack-hiit", "pack-picker", "pack-strength",
+                 "pack-cardio":
+                tab = .plan
             case "settings": tab = .settings
             default: break
             }

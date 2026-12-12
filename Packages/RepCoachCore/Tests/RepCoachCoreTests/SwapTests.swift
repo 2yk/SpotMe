@@ -12,7 +12,7 @@ final class SwapTests: StoreTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         database = try XCTUnwrap(ExerciseDatabase.shared)
-        let plan = try Plan.bundled()
+        let plan = try Plan.previous()
         wednesday = try XCTUnwrap(plan.days.first { $0.key == "wednesday" })
         chest = try XCTUnwrap(wednesday.items.first { $0.exerciseId == "machine-chest-press" })
     }
@@ -25,7 +25,7 @@ final class SwapTests: StoreTestCase {
     }
 
     func testEveryPlanExerciseThatCanBeSwappedHasAnEntry() throws {
-        let plan = try Plan.bundled()
+        let plan = try Plan.previous()
         for item in plan.days.flatMap(\.items) where [.weighted, .reps, .timed].contains(item.kind) {
             XCTAssertNotNil(database.entry(forExerciseId: item.exerciseId), "\(item.exerciseId) has no database entry")
         }
@@ -80,7 +80,7 @@ final class SwapTests: StoreTestCase {
     }
 
     func testOnlyWeightedRepsAndTimedItemsCanBeSwapped() throws {
-        let items = try Plan.bundled().days.flatMap(\.items)
+        let items = try Plan.previous().days.flatMap(\.items)
         for item in items {
             switch item.kind {
             case .checklist, .amrap, .percentOfMax: XCTAssertFalse(database.canSwap(item), item.exerciseId)
@@ -91,7 +91,7 @@ final class SwapTests: StoreTestCase {
     }
 
     func testAHoldIsOnlyOfferedHolds() throws {
-        let plank = try XCTUnwrap(try Plan.bundled().days.flatMap(\.items).first { $0.kind == .timed })
+        let plank = try XCTUnwrap(try Plan.previous().days.flatMap(\.items).first { $0.kind == .timed })
         let rows = database.choices(for: plank, slot: plank, injuryAreas: [])
         XCTAssertTrue(rows.allSatisfy { $0.exercise?.logAs == "timed" }, rows.map(\.id).joined(separator: ", "))
     }

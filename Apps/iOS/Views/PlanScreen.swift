@@ -19,6 +19,12 @@ struct PlanScreen: View {
     @State private var rearranging = false
     @State private var confirmingReset = false
     @State private var scroll = ScrollPosition()
+    @State private var addingPack = false
+    @State private var editingPack: Pack?
+    #if DEBUG
+    /// Screenshots: the Add workout sheet opens straight into this pack's editor.
+    @State private var scriptedDraft: Pack?
+    #endif
 
     var body: some View {
         let key = dayKey ?? today.dayKey
@@ -45,12 +51,22 @@ struct PlanScreen: View {
             .sheet(isPresented: $rearranging) {
                 RearrangeDaysSheet()
             }
+            .sheet(isPresented: $addingPack) {
+                #if DEBUG
+                AddPackSheet(dayKey: day.key, draft: scriptedDraft)
+                #else
+                AddPackSheet(dayKey: day.key)
+                #endif
+            }
+            .sheet(item: $editingPack) { pack in
+                PackEditor(pack: pack, dayKey: day.key) { editingPack = nil }
+            }
             .toolbar { toolbar(day: day, original: original) }
             .confirmationDialog("Reset every day and exercise to the plan?", isPresented: $confirmingReset,
                                 titleVisibility: .visible) {
                 Button("Reset everything", role: .destructive, action: resetAll)
             } message: {
-                Text("Names, prescriptions, added or removed exercises and the order of the days go back to the plan. Your history is kept.")
+                Text("Names, prescriptions, added or removed exercises, each day's workouts and the order of the days go back to the plan. Workouts you built and your history are kept.")
             }
             #if DEBUG
             .task { script(day: day) }
@@ -67,6 +83,7 @@ struct PlanScreen: View {
                     withAnimation(.snappy) { dayKey = key }
                 }
                 header(day)
+                PlanPacksSection(day: day, onEdit: { editingPack = $0 }, onAdd: { addingPack = true })
                 ForEach(day.sections) { section in
                     DepthSection(title: section.title) {
                         ForEach(section.items) { item in
@@ -144,7 +161,8 @@ struct PlanScreen: View {
                     Button("Reset everything to the plan", systemImage: "arrow.counterclockwise", role: .destructive) {
                         confirmingReset = true
                     }
-                    .disabled(settings.isEmpty && today.planEdits.days.isEmpty && today.planEdits.schedule.isEmpty)
+                    .disabled(settings.isEmpty && today.planEdits.days.isEmpty && today.planEdits.schedule.isEmpty
+                        && today.planEdits.dayPacks.isEmpty)
                 } label: {
                     Image(systemName: "ellipsis")
                 }
@@ -177,6 +195,7 @@ struct PlanScreen: View {
         try? context.save()
         today.editPlan {
             $0.days = [:]
+            $0.dayPacks = [:]
             $0.resetSchedule()
         }
         today.refresh()
@@ -189,7 +208,8 @@ struct PlanScreen: View {
     private func script(day: PlanDay) {
         let offset = UserDefaults.standard.double(forKey: "scroll")
         if offset > 0 { scroll.scrollTo(y: offset) }
-        switch LaunchOptions.screen ?? UserDefaults.standard.string(forKey: "sheet") {
+        let screen = LaunchOptions.screen ?? UserDefaults.standard.string(forKey: "sheet")
+        switch screen {
         case "editor":
             if let item = day.items.first(where: { $0.kind == .weighted }) { path = [item.exerciseId] }
         case "editor-edited":
@@ -210,6 +230,12 @@ struct PlanScreen: View {
             adding = .plan
         case "rearrange":
             rearranging = true
+        case "pack-add":
+            addingPack = true
+        case "pack-hiit", "pack-picker", "pack-strength", "pack-cardio":
+            let packs = today.planEdits.packs(on: day, planned: today.planPacks)
+            let wanted: Pack.Kind = screen == "pack-strength" ? .strength : screen == "pack-cardio" ? .cardio : .intervals
+            editingPack = packs.first { $0.kind == wanted && !$0.isMain }
         default:
             break
         }

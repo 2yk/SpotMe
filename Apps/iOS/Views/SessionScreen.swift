@@ -104,7 +104,11 @@ struct SessionScreen: View {
     /// The day's exercises in plan order with what was logged, and the names of the ones with nothing logged.
     private var exercises: ([Done], [String]) {
         let session = row.session
-        let day = today.editedPlan.days.first { $0.key == session.dayKey }
+        // The list it was done from: the day's gym workout (of the plan at the time), or a strength pack.
+        let plan = session.date < Plan.bundledSince ? Plan.previousGym ?? today.editedPlan : today.editedPlan
+        let listed = session.isMain
+            ? plan.days.first { $0.key == session.dayKey }?.items
+            : session.packId.flatMap { today.planEdits.packs[$0]?.items }
         var used = Set<PersistentIdentifier>()
         var done: [Done] = []
         var missed: [String] = []
@@ -113,7 +117,7 @@ struct SessionScreen: View {
             guard !sets.isEmpty else { return nil }
             return Done(id: log.exerciseId, name: name, kind: kind, sets: sets)
         }
-        for item in day?.items ?? [] where item.kind != .checklist {
+        for item in listed ?? [] where item.kind != .checklist {
             let log = session.logs.first { ($0.slotExerciseId ?? $0.exerciseId) == item.exerciseId }
             if let log {
                 used.insert(log.persistentModelID)
@@ -169,7 +173,7 @@ struct SetCapsule: View {
     }
 }
 
-private struct SessionTile: View {
+struct SessionTile: View {
     let label: String
     let value: String
     var tint: Color = .white

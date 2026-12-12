@@ -57,7 +57,11 @@ struct HistoryScreen: View {
                 switch route {
                 case .session(let id):
                     if let row = model.sessions.first(where: { $0.id == id }) {
-                        SessionScreen(row: row, onExercise: { path.append(.exercise($0)) })
+                        if row.isActivity {
+                            PackSessionScreen(row: row)
+                        } else {
+                            SessionScreen(row: row, onExercise: { path.append(.exercise($0)) })
+                        }
                     }
                 case .exercise(let id):
                     if let exercise = exercise(id) {
@@ -283,7 +287,7 @@ private struct SessionRowView: View {
                     .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(Theme.mint)
                     .frame(width: 20)
-            } else {
+            } else if !row.isActivity {
                 Text("\(row.done) of \(row.total)")
                     .font(.system(size: 13, weight: .bold, design: .rounded))
                     .foregroundStyle(Theme.text2)

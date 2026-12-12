@@ -7,8 +7,8 @@ import RepCoachCore
 @MainActor @Observable
 final class AppModel {
     let plan: Plan
-    /// The plan's runs as packs, by day key.
-    let runs: [String: Pack]
+    /// The plan's own packs: its runs and HIIT circuits.
+    let planPacks: PlanPacks
     let container: ModelContainer
     let settings: SettingsStore
     let today: TodayModel
@@ -16,9 +16,13 @@ final class AppModel {
     init() {
         do {
             // A day's run is a pack of its own, so the gym workout's list leaves it out.
-            let shipped = try Plan.bundled()
+            var shipped = try Plan.bundled()
+            #if DEBUG
+            // `-plan 12` with the demo: the UI tests tap through that plan's days.
+            if LaunchOptions.demo, LaunchOptions.planVersion == 12 { shipped = try Plan.previous() }
+            #endif
             plan = shipped.withoutRuns()
-            runs = shipped.runPacks()
+            planPacks = shipped.planPacks()
         } catch {
             fatalError("plan.json is missing from the app bundle: \(error)")
         }
@@ -29,13 +33,13 @@ final class AppModel {
             settings.settings.manualDeloadSetOn = .now
         }
         #endif
-        container = Self.makeContainer(plan: plan, runs: runs)
+        container = Self.makeContainer(plan: plan, planPacks: planPacks)
         Self.renameExercises(in: container.mainContext, defaults: defaults)
-        Self.moveWorkoutKeys(in: container.mainContext, plan: plan, defaults: defaults)
+        Self.migratePlan(in: container.mainContext, defaults: defaults)
         #if os(iOS)
         Self.reportBodyPoints(in: container.mainContext, defaults: defaults)
         #endif
-        today = TodayModel(plan: plan, runs: runs, context: container.mainContext, settings: settings,
+        today = TodayModel(plan: plan, planPacks: planPacks, context: container.mainContext, settings: settings,
                            dayKey: LaunchOptions.dayKey)
         today.defaults = defaults
         today.refresh()
@@ -54,17 +58,17 @@ final class AppModel {
         }
     }
 
-    /// Plan 12 moved Push B from key "friday" to "saturday" (and Full Rest from "saturday" to "sunday"): sessions
-    /// and plan edits made under the old keys move to the workout's new key. Looks at what was logged, so later
-    /// launches find nothing to move. What moved is logged and kept in `planKeyMigrationReport`.
-    private static func moveWorkoutKeys(in context: ModelContext, plan: Plan, defaults: UserDefaults) {
+    /// Brings stored data in line with the plan that ships (`PlanKeyMigration`): sessions from plan 11's weekday
+    /// keys move to their workout's key, and changes to days made before plan 13 are cleared. Later launches find
+    /// nothing to do. What changed is logged and kept in `planKeyMigrationReport`.
+    private static func migratePlan(in context: ModelContext, defaults: UserDefaults) {
         do {
-            let report = try PlanKeyMigration.run(in: context, plan: plan)
+            let report = try PlanKeyMigration.run(in: context)
             guard !report.isEmpty else { return }
-            Logger.store.notice("Moved workout keys: \(report.summary, privacy: .public)")
+            Logger.store.notice("Moved to the new plan: \(report.summary, privacy: .public)")
             defaults.set(report.summary, forKey: "planKeyMigrationReport")
         } catch {
-            Logger.store.error("Couldn't move workout keys: \(error.localizedDescription)")
+            Logger.store.error("Couldn't move to the new plan: \(error.localizedDescription)")
         }
     }
 
@@ -95,7 +99,7 @@ final class AppModel {
         return .standard
     }
 
-    private static func makeContainer(plan: Plan, runs: [String: Pack]) -> ModelContainer {
+    private static func makeContainer(plan: Plan, planPacks: PlanPacks) -> ModelContainer {
         #if DEBUG
         if LaunchOptions.demo {
             do {
@@ -104,7 +108,7 @@ final class AppModel {
                                   inProgress: LaunchOptions.demoFresh ? nil
                                       : LaunchOptions.dayKey ?? plan.day(for: .now)?.key)
                 if LaunchOptions.sampleEdits { try seedSampleEdits(container.mainContext, plan: plan) }
-                if LaunchOptions.samplePacks { try seedSamplePacks(container.mainContext, runs: runs) }
+                if LaunchOptions.samplePacks { try seedSamplePacks(container.mainContext, planPacks: planPacks) }
                 if let weekdays = UserDefaults.standard.string(forKey: "swapDays") {
                     try swapDays(weekdays, in: container.mainContext, plan: plan)
                 }
@@ -137,7 +141,7 @@ final class AppModel {
     }
 
     /// `-samplePacks YES`: Monday with its run, the gym workout, a calisthenics list and a HIIT circuit.
-    private static func seedSamplePacks(_ context: ModelContext, runs: [String: Pack]) throws {
+    private static func seedSamplePacks(_ context: ModelContext, planPacks: PlanPacks) throws {
         func move(_ name: String, _ id: String, sets: Int, reps: ClosedRange<Int>) -> PlanItem {
             PlanItem(name: name, exerciseId: id, group: "Calisthenics", kind: .reps, sets: sets,
                      repMin: reps.lowerBound, repMax: reps.upperBound, restSec: 90)
@@ -147,11 +151,30 @@ final class AppModel {
             move("Push-Up", "push-up", sets: 3, reps: 10...15),
             move("Hanging Knee Raise", "hanging-knee-raise", sets: 3, reps: 8...12),
             move("Bodyweight Squat", "bodyweight-squat", sets: 3, reps: 15...20),
-        ]), on: "monday", runs: runs)
+        ]), on: "monday", planned: planPacks)
         var hiit = Pack.starters[1]
         hiit.id = ""
-        edits.savePack(hiit, on: "monday", runs: runs)
+        edits.savePack(hiit, on: "monday", planned: planPacks)
         try edits.save(to: context)
+
+        // Last week's run and circuit, for History.
+        let recorder = WorkoutRecorder(context: context)
+        func done(_ pack: Pack, daysAgo: Int, seconds: Double, heartRate: Double, energy: Double, effort: Int) throws
+            -> WorkoutSession {
+            let date = Calendar.current.date(byAdding: .day, value: -daysAgo, to: .now) ?? .now
+            let session = try recorder.startActivity(pack, dayKey: "monday", on: date)
+            session.addPart(seconds: seconds, energy: energy, averageHeartRate: heartRate)
+            session.effort = effort
+            session.endedAt = date.addingTimeInterval(seconds)
+            return session
+        }
+        if let run = planPacks.runs["monday"] {
+            try done(run, daysAgo: 1, seconds: 1868, heartRate: 128, energy: 212, effort: 3).distanceMeters = 3240
+        }
+        if let circuit = edits.packs.values.first(where: { $0.kind == .intervals }) {
+            try done(circuit, daysAgo: 2, seconds: 1032, heartRate: 151, energy: 188, effort: 7).roundsDone = 4
+        }
+        try context.save()
     }
 
     /// `-sampleEdits YES`: Monday with Barbell Row added, Face Pulls removed and Hammer Curl renamed.
@@ -176,6 +199,8 @@ final class AppModel {
 enum LaunchOptions {
     /// `-demo YES`: an in-memory store with eight weeks of made-up history. Debug builds only.
     static var demo: Bool { UserDefaults.standard.bool(forKey: "demo") }
+    /// `-plan 12` with `-demo YES`: the plan before this one.
+    static var planVersion: Int? { UserDefaults.standard.string(forKey: "plan").flatMap(Int.init) }
     /// `-weeks 0`: how many weeks of demo history; 0 shows first sessions.
     static var demoWeeks: Int { UserDefaults.standard.string(forKey: "weeks").flatMap(Int.init) ?? 8 }
     /// `-fresh YES`: demo history without a session under way today.

@@ -2,7 +2,7 @@ import XCTest
 @testable import RepCoachCore
 
 func planItem(_ exerciseId: String, on dayKey: String) throws -> PlanItem {
-    try XCTUnwrap(try Plan.bundled().days.first { $0.key == dayKey }?.items.first { $0.exerciseId == exerciseId })
+    try XCTUnwrap(try Plan.previous().days.first { $0.key == dayKey }?.items.first { $0.exerciseId == exerciseId })
 }
 
 final class FormatTests: XCTestCase {

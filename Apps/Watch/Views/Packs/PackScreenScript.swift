@@ -33,9 +33,16 @@ extension ScreenScript {
         }
         let run = today.packs.first { $0.kind == .cardio }
         let hiit = Pack.starters[1], core = Pack.starters[0]
+        // The plan's own circuit on the day shown.
+        let circuit = today.packs.first { $0.kind == .intervals }
         switch screen {
         case "own-pack":
             if let own = today.packs.first(where: { $0.kind == .strength && !$0.isMain }) { today.selectPack(own.id) }
+        case "own-running":
+            if let own = today.packs.first(where: { $0.kind == .strength && !$0.isMain }) {
+                today.selectPack(own.id)
+                workout.health.pretendRunning(heartRate: 118, minutes: 5)
+            }
         case "own-set":
             if let own = today.packs.first(where: { $0.kind == .strength && !$0.isMain }) {
                 today.selectPack(own.id)
@@ -50,6 +57,10 @@ extension ScreenScript {
             if let run { open(run) }
         case "pack-ready-hiit":
             open(hiit)
+        case "pack-circuit":
+            if let circuit { open(circuit) }
+        case "pack-circuit-work":
+            if let circuit { startIntervals(circuit, phase: .work, left: 18) }
         case "pack-run", "pack-controls":
             if let run { startRun(run) }
         case "pack-cycle":

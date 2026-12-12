@@ -85,6 +85,8 @@ public struct PlanDay: Codable, Hashable, Identifiable, Sendable {
     public var focus: String
     public var time: String
     public var items: [PlanItem]
+    /// The plan's own workouts for the day beside the list and the run: its HIIT circuits.
+    public var packs: [Pack]?
 
     public var id: String { key }
 }
@@ -102,9 +104,26 @@ public struct Plan: Codable, Hashable, Sendable {
         day(forWeekday: calendar.component(.weekday, from: date))
     }
 
-    /// The plan that ships with the app (v11 muscle-gain phase).
+    /// The plan that ships with the app: plan 13, the Daily Flex plan.
     public static func bundled() throws -> Plan {
-        guard let url = Bundle.module.url(forResource: "plan", withExtension: "json") else {
+        try load("plan")
+    }
+
+    /// Plan 12, which shipped until plan 13. History names and lists the workouts done on it by it, and the
+    /// move of plan 11's workout keys reads it.
+    public static func previous() throws -> Plan {
+        try load("plan-12")
+    }
+
+    /// `previous()` without its runs, as the apps showed it.
+    public static let previousGym: Plan? = try? previous().withoutRuns()
+
+    /// The day plan 13 took over: a workout logged before it was done on plan 12.
+    public static let bundledSince = DateComponents(calendar: Calendar(identifier: .gregorian),
+                                                   year: 2026, month: 12, day: 12).date!
+
+    private static func load(_ resource: String) throws -> Plan {
+        guard let url = Bundle.module.url(forResource: resource, withExtension: "json") else {
             throw CocoaError(.fileNoSuchFile)
         }
         return try JSONDecoder().decode(Plan.self, from: Data(contentsOf: url))

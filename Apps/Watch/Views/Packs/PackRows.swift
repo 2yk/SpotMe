@@ -1,24 +1,6 @@
 import SwiftUI
 import RepCoachCore
 
-extension Pack {
-    var symbol: String {
-        switch kind {
-        case .cardio: activity?.symbol ?? "figure.run"
-        case .intervals: intervals?.style == .core ? "figure.core.training" : "figure.highintensity.intervaltraining"
-        case .strength: "figure.strengthtraining.functional"
-        }
-    }
-
-    var tint: Color {
-        switch kind {
-        case .cardio: Theme.ice
-        case .intervals: Theme.ember
-        case .strength: Theme.volt
-        }
-    }
-}
-
 /// A pack on Today, or in the Other workout list: its icon, name and size, with a check once it was done today.
 struct PackRow: View {
     let pack: Pack

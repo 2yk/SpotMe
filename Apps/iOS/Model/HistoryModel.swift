@@ -47,12 +47,15 @@ final class HistoryModel {
 
         var id: UUID { session.id }
         var date: Date { session.date }
-        var isFinished: Bool { total > 0 && done >= total }
+        /// A run, other cardio or intervals: no list of items to count.
+        var isActivity: Bool { session.kind != .strength }
+        var isFinished: Bool { isActivity ? session.endedAt != nil : total > 0 && done >= total }
 
         /// "Wed 7 Oct · 48 min · 342 kcal · Hard 7", whatever of it is known.
         var detail: String {
             var parts = [date.weekdayDayMonth]
             if let minutes { parts.append("\(minutes) min") }
+            if let distance = session.distanceMeters { parts.append(Format.distance(distance)) }
             if let kcal { parts.append("\(kcal) kcal") }
             if let effort { parts.append("\(EffortBand(effort).word) \(effort)") }
             return parts.joined(separator: " · ")
@@ -102,6 +105,8 @@ final class HistoryModel {
             day.items.forEach { add($0, dayTitle: day.title) }
         }
         library.forEach { add($0, dayTitle: Self.notInPlan) }
+        // Exercises of the plan before this one keep their names with their history.
+        for item in Plan.previousGym?.days.flatMap(\.items) ?? [] { add(item, dayTitle: Self.notInPlan) }
         // Exercises logged by a swap on the watch that are in no plan: by their own names.
         let logged = (try? store.loggedExerciseIds()) ?? []
         for id in logged.subtracting(seen).sorted() {
@@ -113,15 +118,23 @@ final class HistoryModel {
         let stored = (try? context.fetch(FetchDescriptor<WorkoutSession>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
         sessionCount = stored.count
         firstSessionDate = stored.last?.date
+        let packs = PlanEdits.load(from: context).packs
         sessions = stored.map { session in
-            let day = plan.days.first { $0.key == session.dayKey }
+            // A workout from before this plan is named and counted by the plan it was done on.
+            let then = session.date < Plan.bundledSince ? Plan.previousGym : nil
+            let day = (then ?? plan).days.first { $0.key == session.dayKey }
             let seconds = session.activeSeconds ?? session.endedAt.map { $0.timeIntervalSince(session.date) }
-            let retired = PlanKeyMigration.retiredHeadline(of: session, in: plan)
-            return SessionRow(session: session, name: retired ?? day?.headline ?? session.dayKey.capitalized,
+            let retired = then.flatMap { PlanKeyMigration.retiredHeadline(of: session, in: $0) }
+            let name = session.isMain
+                ? retired ?? day?.headline ?? session.dayKey.capitalized
+                : session.packName ?? "Workout"
+            // The list's length: the day's, or the user's pack's as it stands.
+            let listed = session.isMain ? day?.items.count : session.packId.flatMap { packs[$0]?.items?.count }
+            return SessionRow(session: session, name: name,
                               minutes: seconds.flatMap { $0 >= 60 ? Int(($0 / 60).rounded()) : nil },
                               kcal: session.energyKcal.map { Int($0.rounded()) }, effort: session.effort,
                               done: session.logs.filter { $0.completedAt != nil }.count,
-                              total: retired == nil ? day?.items.count ?? session.logs.count : session.logs.count)
+                              total: retired == nil ? listed ?? session.logs.count : session.logs.count)
         }
 
         let timestamps = (try? store.countedSetTimestamps()) ?? []

@@ -335,7 +335,8 @@ final class WorkoutFlowUITests: XCTestCase {
 
     private func launch(day: String = "wednesday", screen: String, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "YES", "-day", day, "-screen", screen] + extra
+        // The flows are tapped through plan 12's days, so a new plan leaves them as they are.
+        app.launchArguments = ["-demo", "YES", "-plan", "12", "-day", day, "-screen", screen] + extra
         app.launch()
         return app
     }
