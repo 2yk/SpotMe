@@ -295,3 +295,14 @@ one dumbbell in one hand (a `machine` grip plus two `held` discs, as suitcase-ca
 wide, or a 54-wide zero-length grey `line`), a Smith machine and a box (lines and slabs), a landmine (a `machine`
 lever from a floor pivot). Grip direction (under, over, neutral) can't be shown: chin-ups vs pull-ups and reverse vs
 straight-bar pushdown differ only by grip width and elbow path.
+
+## Status (12 Dec 2026): plan 13, 220 figures
+
+Yeshu: "Let's add all the new workouts movements as well." Drawn by the builder session with this toolkit, waiting
+for the Designer's check: plan 13's eight lifts without a figure, their 25 swap choices, the HIIT circuit moves, the
+bike and the rower, and neck resistance. Changes to the tools:
+- `rig.base(<id>)` runs another figure's script without writing it, for a variation on it.
+- `bundle.py` also lists a pose whose id is not in the database (a circuit move, a plan's own drill) under that id.
+- `review_sheet.py` still points at the Linux headless shell; on the Mac, render its HTML with Chrome `--headless`.
+- Still can't be drawn: a wrist (no joint: the wrist curls tip the forearm), and a movement with more than two
+  positions (a burpee shows the crouch and the jump).

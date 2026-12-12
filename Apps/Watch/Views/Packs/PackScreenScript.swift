@@ -27,7 +27,11 @@ extension ScreenScript {
             open(pack)
             packs.start()
             packs.health.pretendRunning(heartRate: 148, minutes: 3)
-            if let index = packs.steps.firstIndex(where: { $0.phase == phase }) {
+            // `-item <exerciseId>` picks that move's step.
+            let wanted = LaunchOptions.item
+            if let index = packs.steps.firstIndex(where: {
+                $0.phase == phase && (wanted == nil || $0.move.exerciseId == wanted)
+            }) {
                 packs.debugRun(seconds: 190, step: index, left: left)
             }
         }

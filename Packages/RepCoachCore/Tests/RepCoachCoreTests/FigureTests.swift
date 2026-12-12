@@ -66,10 +66,11 @@ final class FigureTests: XCTestCase {
 
     func testTheBundleHasEveryFigureAndEveryExercisePointsAtOne() throws {
         let bundle = try library().bundle
-        // Plan 12's bundle: 180 figures under 192 ids. The plan's exercises are under their plan ids, every
-        // database exercise a swap can bring in under its database id.
-        XCTAssertEqual(bundle.figures.count, 180)
-        XCTAssertEqual(bundle.exercises.count, 192)
+        // 180 figures of plan 12 and 40 for plan 13 (its exercises, their swaps, its circuit moves), under 232
+        // ids. The plan's exercises are under their plan ids, every database exercise a swap can bring in under
+        // its database id, and a move that isn't in the database under its own.
+        XCTAssertEqual(bundle.figures.count, 220)
+        XCTAssertEqual(bundle.exercises.count, 232)
         XCTAssertNotNil(bundle.exercises["machine-chest-press"])
         for (exercise, entry) in bundle.exercises {
             XCTAssertNotNil(bundle.figures[entry.figure], "\(exercise) has no figure \(entry.figure)")
@@ -96,16 +97,8 @@ final class FigureTests: XCTestCase {
         XCTAssertEqual(try swapChoicesWithoutAFigure(try Plan.previous()), [], "Swap choices without a figure")
     }
 
-    /// Plan 13's lifts bring in choices nobody has drawn yet; they show without a still.
-    func testPlan13sSwapChoicesWithoutAFigure() throws {
-        XCTAssertEqual(Set(try swapChoicesWithoutAFigure(try Plan.bundled())), [
-            "cable-hip-abduction", "banded-lateral-walk", "seated-band-abduction", "cable-hip-adduction",
-            "decline-machine-press", "decline-db-press", "bench-dips", "high-to-low-cable-fly", "knee-push-up",
-            "incline-push-up", "band-row", "bodyweight-squat", "band-leg-curl", "machine-glute-kickback",
-            "bodyweight-single-leg-rdl", "short-lever-copenhagen", "side-plank", "meadows-row", "barbell-shrug",
-            "smith-machine-shrug", "incline-db-shrug", "behind-the-back-wrist-curl", "reverse-wrist-curl",
-            "front-rack-carry", "overhead-carry",
-        ])
+    func testEverySwapChoiceOfTheBundledPlanHasAFigure() throws {
+        XCTAssertEqual(try swapChoicesWithoutAFigure(try Plan.bundled()), [], "Swap choices without a figure")
     }
 
     func missingFigures(_ plan: Plan) throws -> [String] {
@@ -119,12 +112,17 @@ final class FigureTests: XCTestCase {
         XCTAssertEqual(try missingFigures(try Plan.previous()), [], "Exercises of the plan without a figure")
     }
 
-    /// Plan 13 came before drawings for these; they show without one until the designer's bundle has them.
-    func testPlan13sExercisesWithoutAFigure() throws {
-        XCTAssertEqual(try missingFigures(try Plan.bundled()), [
-            "machine-hip-abduction", "machine-hip-adduction", "dips", "slow-step-down", "db-shrug", "wrist-curl",
-            "wall-handstand-hold", "farmers-carry",
-        ])
+    func testEveryTrainedExerciseOfTheBundledPlanHasAFigure() throws {
+        XCTAssertEqual(try missingFigures(try Plan.bundled()), [], "Exercises of the plan without a figure")
+    }
+
+    /// The circuits' moves, and the neck drill that is only a tick on the list.
+    func testEveryMoveOfTheBundledPlansCircuitsHasAFigure() throws {
+        let library = try library()
+        let moves = try Plan.bundled().days.flatMap { $0.packs ?? [] }.flatMap { $0.intervals?.moves ?? [] }
+        XCTAssertFalse(moves.isEmpty)
+        XCTAssertEqual(moves.filter { library.figure(forExercise: $0.exerciseId ?? "") == nil }.map(\.name), [])
+        XCTAssertNotNil(library.figure(forExercise: "manual-neck-resistance"))
     }
 
     func testASwappedInExerciseFindsItsFigureByDatabaseIdOrByItsPlanId() throws {

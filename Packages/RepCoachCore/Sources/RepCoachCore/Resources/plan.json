@@ -126,7 +126,8 @@
               {
                 "id": "D9A17EC1-A9FF-5431-ABDE-0A5FE29B1617",
                 "name": "Bike or Rower",
-                "workSec": 20
+                "workSec": 20,
+                "exerciseId": "rowing-machine"
               }
             ],
             "restSec": 40,
@@ -437,7 +438,8 @@
               {
                 "id": "7A8AB914-4688-5BF3-90A6-8BD5195D4F52",
                 "name": "Burpees",
-                "workSec": 40
+                "workSec": 40,
+                "exerciseId": "burpee"
               },
               {
                 "id": "4ABDC302-94C3-5798-9CD5-4DB6A97BAC17",
@@ -448,17 +450,20 @@
               {
                 "id": "65545FEB-801D-5E8B-90D4-269AE211638E",
                 "name": "Battle Ropes",
-                "workSec": 40
+                "workSec": 40,
+                "exerciseId": "battle-ropes"
               },
               {
                 "id": "DC36DF27-422F-5E20-AACD-43C9E3ED765B",
                 "name": "Plank Jacks",
-                "workSec": 40
+                "workSec": 40,
+                "exerciseId": "plank-jack"
               },
               {
                 "id": "FA0C3C4B-60D5-5357-9FC8-E86B48DA6C12",
                 "name": "High Knees",
-                "workSec": 40
+                "workSec": 40,
+                "exerciseId": "high-knees"
               }
             ],
             "restSec": 20,
@@ -843,42 +848,50 @@
               {
                 "id": "C6EA9693-1936-560D-B12E-BF829A5747A1",
                 "name": "Bike Sprint",
-                "workSec": 20
+                "workSec": 20,
+                "exerciseId": "bike-sprint"
               },
               {
                 "id": "842E4044-E4BC-5D73-A537-5A113F5E1F99",
                 "name": "Bike Sprint",
-                "workSec": 20
+                "workSec": 20,
+                "exerciseId": "bike-sprint"
               },
               {
                 "id": "6745FE41-6B2B-5916-816D-59C17F195C08",
                 "name": "Bike Sprint",
-                "workSec": 20
+                "workSec": 20,
+                "exerciseId": "bike-sprint"
               },
               {
                 "id": "8C2B4608-B278-552C-BBCF-BCE873AD4AB3",
                 "name": "Bike Sprint",
-                "workSec": 20
+                "workSec": 20,
+                "exerciseId": "bike-sprint"
               },
               {
                 "id": "27615FBD-C354-5071-BD0A-D7A14A76EFDC",
                 "name": "Bike Sprint",
-                "workSec": 20
+                "workSec": 20,
+                "exerciseId": "bike-sprint"
               },
               {
                 "id": "FDC905AE-3871-57D0-8950-B77158A74DEE",
                 "name": "Bike Sprint",
-                "workSec": 20
+                "workSec": 20,
+                "exerciseId": "bike-sprint"
               },
               {
                 "id": "FBEE93A5-CD90-5B87-A177-28A11F36F61D",
                 "name": "Bike Sprint",
-                "workSec": 20
+                "workSec": 20,
+                "exerciseId": "bike-sprint"
               },
               {
                 "id": "92DB6486-7112-54D2-B232-203DFB49C1C1",
                 "name": "Bike Sprint",
-                "workSec": 20
+                "workSec": 20,
+                "exerciseId": "bike-sprint"
               }
             ],
             "restSec": 10,

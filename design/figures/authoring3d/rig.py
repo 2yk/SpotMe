@@ -21,6 +21,7 @@ use the 2D convention: 0 = right, 90 = down, -90 (or 270) = up, 180 = left.
   mirror(pose, z0=0)         adds the R twin of every ...L point, mirrored across the plane z = z0
                              (side-view figures whose two sides do the same thing). Returns pose.
   slab(points2d, z0, z1, w=7) and line(points3d, w=6)   grey props
+  base(fid)                  an existing figure's script without writing it: (namespace, write() arguments)
   write(fid, start, end, props=(), load=None, tempo=2.6, view="side", floor=182, hold=False, yaw=0)
                              rounds every number to 0.1 and writes poses3d/<fid>.json. load: one load
                              object or a list of them. yaw: the opening view (written only when not 0).
@@ -98,6 +99,27 @@ def _r(v):
         r = round(v, 1)
         return int(r) if r == int(r) else r
     return v
+
+
+def base(fid):
+    """An existing figure's script run without writing anything, for a variation on it: (its namespace, the
+    arguments of its write() call as a dict)."""
+    import runpy, sys, inspect
+    rig = sys.modules["rig"]
+    real, got = rig.write, {}
+    sig = inspect.signature(real)
+
+    def capture(*a, **k):
+        b = sig.bind(*a, **k)
+        b.apply_defaults()
+        got.update(b.arguments)
+
+    rig.write = capture
+    try:
+        ns = runpy.run_path(os.path.join(HERE, "authoring3d", fid + ".py"), run_name="__main__")
+    finally:
+        rig.write = real
+    return ns, got
 
 
 def write(fid, start, end, props=(), load=None, tempo=2.6, view="side", floor=182, hold=False, yaw=0):

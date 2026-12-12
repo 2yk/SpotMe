@@ -11,6 +11,7 @@ Shape:
 Every database exercise with a figure is listed under its database id (what a swap puts on Today), and plan
 exercises also under their plan ids. Several plan exercises can share one figure (max-rep-set and volume-sets
 are both pull-ups). A database exercise without a pose is listed under none.
+A pose whose id is not in the database (a circuit move such as burpee, a plan's own drill) is listed under its id.
 Cues are the watch's short ones from cues.json (72 characters at most), keyed by figure id.
 """
 import json, os, sys
@@ -38,6 +39,16 @@ def main(strict):
             if key != e['id'] and key in ids:
                 sys.exit(f"plan id {key} of {e['id']} is also a database id")
             exercises[key] = {'figure': e['id'], 'cue': cues[e['id']]}
+    # Figures of things that aren't in the database (circuit moves, cardio machines, a plan's own drill), under their
+    # own ids: what an interval move or a plan exercise points at.
+    for name in sorted(os.listdir(os.path.join(HERE, 'poses3d'))):
+        fid = name[:-5]
+        if not name.endswith('.json') or fid in ids:
+            continue
+        if fid not in cues or len(cues[fid]) > 72:
+            sys.exit(f"no cue, or one too long, for {fid}")
+        figures[fid] = json.load(open(os.path.join(HERE, 'poses3d', name)))
+        exercises[fid] = {'figure': fid, 'cue': cues[fid]}
     out = os.path.join(HERE, 'bundle')
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, 'figures.json'), 'w') as f:

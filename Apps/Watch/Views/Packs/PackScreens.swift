@@ -313,7 +313,7 @@ private struct IntervalsLiveView: View {
             }
             HStack(spacing: pt(6)) {
                 if let exercise = step.move.exerciseId.flatMap(ExerciseFigure.of(exerciseId:)) {
-                    FigureView(exercise: exercise, yaw: exercise.figure.yaw, size: pt(44),
+                    FigureView(exercise: exercise, yaw: exercise.figure.yaw, size: pt(56),
                                moving: step.phase == .work && !model.isPaused)
                 }
                 Text(step.move.name)
