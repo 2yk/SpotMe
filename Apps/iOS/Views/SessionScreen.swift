@@ -108,7 +108,8 @@ struct SessionScreen: View {
         // user's or the plan's.
         let plan = session.date < Plan.bundledSince ? Plan.previousGym ?? today.editedPlan : today.editedPlan
         let listed = session.isMain
-            ? plan.days.first { $0.key == session.dayKey }?.items
+            ? plan.days.first { $0.key == session.dayKey }
+                .map { today.planEdits.combined($0, planned: today.planPacks).items }
             : session.packId.flatMap { (today.planEdits.packs[$0] ?? today.planPacks.pack($0))?.items }
         var used = Set<PersistentIdentifier>()
         var done: [Done] = []

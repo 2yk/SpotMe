@@ -65,18 +65,13 @@ public enum DemoData {
             let start = max(calendar.startOfDay(for: today), today.addingTimeInterval(-35 * 60))
             let session = WorkoutSession(date: start, dayKey: day.key)
             context.insert(session)
-            // A day split into small packs is under way in one of them: the first with a weight to lift.
-            let parts = plan.planPacks().parts[day.key] ?? []
-            let pack = parts.first { $0.items?.contains { $0.kind == .weighted } == true } ?? parts.first
-            if let pack { session.assign(pack) }
-            let items = pack?.items ?? day.items
             var order = 0
-            for item in items.prefix(while: { $0.kind == .checklist }).prefix(2) {
+            for item in day.items.prefix(while: { $0.kind == .checklist }).prefix(2) {
                 add(item, sets: [], order: order, to: session, at: start.addingTimeInterval(Double(order + 1) * 600),
                     completed: true, context: context)
                 order += 1
             }
-            if let item = items.first(where: { $0.kind == .weighted }), let p = Prescription(item: item) {
+            if let item = day.items.first(where: { $0.kind == .weighted }), let p = Prescription(item: item) {
                 let target = ProgressionEngine.firstTarget(for: p, history: history[item.exerciseId] ?? [])
                 let weight = target.weight ?? startWeights[item.exerciseId] ?? 10
                 let sets = (1...min(2, p.sets)).map { LoggedSet(weight: weight, reps: max(p.repMin, p.repMax - $0 + 1)) }

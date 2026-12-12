@@ -1,5 +1,8 @@
 # Small packs and the packs library: for the Designer's review
 
+**Small packs were taken out again on 12 Dec** (the owner: all of a day's strength work is one workout). The Packs
+tab and the pack editor's day switches stay. Current screens: `design/built/sessions-1/`.
+
 Branch `packs-1`. No boards; the screens follow the current looks. Behaviour in `docs/SPEC.md`, "Packs".
 The owner, 12 Dec: "create small packs for workouts and in multiple packs can be done on a day"; asked what was
 missing, he picked "Split my days into packs" and "A packs library".

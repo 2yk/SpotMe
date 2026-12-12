@@ -1,7 +1,7 @@
 import XCTest
 
 /// Real taps through a day's packs, on the simulator, against the demo store: Monday with its run, the gym workout,
-/// a calisthenics list and a HIIT circuit (`-samplePacks YES`).
+/// a calisthenics pack of the user's and a HIIT circuit (`-samplePacks YES`).
 final class PackFlowUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -55,11 +55,21 @@ final class PackFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["pack-elapsed"].waitForExistence(timeout: 5), "The run didn't start")
     }
 
-    /// A strength list of the user's takes the day's place and is logged set by set.
-    func testAStrengthListIsLoggedSetBySet() {
+    /// A strength pack of the user's on the day is not a workout of its own: its exercises are in the day's list.
+    func testAStrengthPackOnADayIsPartOfItsList() {
+        let app = launch(screen: nil)
+        scrolled(app, to: row(app, "Pull A"), "The day's workout isn't listed").tap()
+        _ = scrolled(app, to: row(app, "Hanging Knee Raise"), "The pack's exercise isn't in the day's list")
+        _ = scrolled(app, to: row(app, "HIIT 30/30"), "The circuit isn't listed")
+        XCTAssertFalse(row(app, "Calisthenics").exists, "The pack stands beside the day's workout")
+    }
+
+    /// Started by itself from Other workout, the user's pack is logged set by set.
+    func testAStrengthPackStartedFromOtherWorkoutIsLoggedSetBySet() {
         let app = launch()
-        tap(row(app, "Calisthenics"), "The list isn't on Today")
-        tap(app.buttons["Start workout"], "No Start workout for the list")
+        tap(app.buttons["Other workout"], "No Other workout")
+        scrolled(app, to: row(app, "Calisthenics"), "The pack isn't offered").tap()
+        tap(app.buttons["Start workout"], "No Start workout for the pack")
         tap(app.buttons["Log set"], "No set to log")
         XCTAssertTrue(app.buttons["Skip rest"].waitForExistence(timeout: 5), "No rest after the set")
     }
@@ -92,33 +102,30 @@ final class PackFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["pack-elapsed"].waitForExistence(timeout: 5), "Not back on the run")
 
         finishFromControls(app)
-        XCTAssertTrue(header(app, "Skills").waitForExistence(timeout: 5), "The next session isn't up")
+        XCTAssertTrue(header(app, "Calisthenics C").waitForExistence(timeout: 5), "The next session isn't up")
         XCTAssertTrue(app.buttons["Start workout"].exists, "The next session can't be started")
         XCTAssertFalse(app.buttons["Log set"].exists, "The next session started by itself")
         keepScreenshot("W-Next-session")
+        // Core and skills are one workout: no list of them beside it.
+        _ = scrolled(app, to: row(app, "Prone Superman"), "The day's core work isn't in its list")
         let run = scrolled(app, to: row(app, "Long Run"), "The run isn't listed")
         XCTAssertTrue(run.label.hasSuffix("done"), "The run isn't checked off")
         keepScreenshot("W-Session-done")
     }
 
-    /// Any session can be taken out of turn: finishing it puts up the one after it in the day.
+    /// Any session can be taken out of turn: finishing it puts up the one still to do.
     func testASessionTakenOutOfTurnIsFinishedOnItsOwn() {
         let app = launchSaturday()
-        scrolled(app, to: row(app, "Core C"), "Core C isn't listed").tap()
-        XCTAssertTrue(header(app, "Core C").waitForExistence(timeout: 5), "Core C didn't take the screen")
-        tap(app.buttons["Start workout"], "No Start workout for Core C")
+        scrolled(app, to: row(app, "Calisthenics C"), "The day's workout isn't listed").tap()
+        XCTAssertTrue(header(app, "Calisthenics C").waitForExistence(timeout: 5), "It didn't take the screen")
+        scrolled(app, to: row(app, "Bird-Dog"), "No exercise to open").tap()
         tap(app.buttons["Log set"], "No set to log")
         XCTAssertTrue(app.buttons["Skip rest"].waitForExistence(timeout: 5), "No rest after the set")
         finishFromControls(app)
 
-        XCTAssertTrue(header(app, "Grip").waitForExistence(timeout: 5), "The session after Core C isn't up")
-        _ = scrolled(app, to: row(app, "Farmer Carry"), "Grip doesn't show its exercise")
-        let core = scrolled(app, to: row(app, "Core C"), "The finished session isn't listed")
-        XCTAssertTrue(core.label.hasSuffix("done"), "The finished session isn't checked off")
-        XCTAssertFalse(row(app, "Long Run").label.hasSuffix("done"), "The run passed over was checked off")
-
-        scrolled(app, to: row(app, "Skills"), "No Skills").tap()
-        XCTAssertTrue(header(app, "Skills").waitForExistence(timeout: 5), "Skills didn't take the screen")
+        XCTAssertTrue(header(app, "Long Run").waitForExistence(timeout: 5), "The run passed over didn't come back")
+        let list = scrolled(app, to: row(app, "Calisthenics C"), "The finished workout isn't listed")
+        XCTAssertTrue(list.label.hasSuffix("done"), "The finished workout isn't checked off")
     }
 
     private func launchSaturday() -> XCUIApplication {
@@ -150,9 +157,9 @@ final class PackFlowUITests: XCTestCase {
         add(shot)
     }
 
-    /// Scrolls Today down until `element` can be tapped.
+    /// Scrolls Today down until `element` can be tapped. Slowly: a row swiped past is no longer in the list.
     private func scrolled(_ app: XCUIApplication, to element: XCUIElement, _ message: String) -> XCUIElement {
-        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<20 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(element.exists, message)
         return element
     }

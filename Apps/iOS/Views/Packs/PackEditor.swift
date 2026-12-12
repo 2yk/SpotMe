@@ -123,8 +123,13 @@ struct PackEditor: View {
         onDays = startDays
     }
 
+    private var daysFootnotes: [String] {
+        if onDays.isEmpty { return ["Not on any day. It can still be started from Other workout on the watch."] }
+        return pack.kind == .strength ? ["On a day, these exercises are part of that day's one workout."] : []
+    }
+
     private var days: some View {
-        SpotFormGroup(title: "Days", footnotes: onDays.isEmpty ? ["Not on any day. It can still be started from Other workout on the watch."] : []) {
+        SpotFormGroup(title: "Days", footnotes: daysFootnotes) {
             ForEach(today.plan.days) { day in
                 SpotSwitchRow(title: day.title, isOn: Binding(
                     get: { onDays.contains(day.key) },

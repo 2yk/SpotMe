@@ -66,14 +66,8 @@ final class Plan13Tests: XCTestCase {
     func testRunsAndCircuits() throws {
         let packs = plan.planPacks()
         XCTAssertEqual(plan.days.map { packs.ids(on: $0.key) }, [
-            ["plan-monday-pull", "plan-monday-press", "plan-bike-rower-hiit"],
-            ["run", "plan-tuesday-quads-glutes", "plan-tuesday-hams-hips", "plan-tuesday-calves-shins"],
-            ["plan-wednesday-pull-ups-rows", "plan-wednesday-push-dips", "plan-wednesday-core-a", "plan-hiit-circuit"],
-            ["run", "plan-thursday-single-leg", "plan-thursday-glutes-calves", "plan-thursday-core-b"],
-            ["plan-friday-chest-back", "plan-friday-shoulders", "plan-friday-arms", "plan-friday-forearms",
-             "plan-bike-sprints"],
-            ["run", "plan-saturday-skills", "plan-saturday-core-c", "plan-saturday-grip"],
-            ["main"],
+            ["main", "plan-bike-rower-hiit"], ["run", "main"], ["main", "plan-hiit-circuit"], ["run", "main"],
+            ["main", "plan-bike-sprints"], ["run", "main"], ["main"],
         ])
         XCTAssertEqual(packs.runs["tuesday"]?.name, "Interval Run")
         XCTAssertNil(packs.runs["tuesday"]?.goalMinutes, "Intervals have no time goal")
@@ -95,117 +89,52 @@ final class Plan13Tests: XCTestCase {
         let id = edits.savePack(circuit, on: "monday", planned: packs)
 
         XCTAssertNotEqual(id, circuit.id)
-        XCTAssertEqual(edits.packIds(on: "monday", planned: packs), ["plan-monday-pull", "plan-monday-press", id])
+        XCTAssertEqual(edits.packIds(on: "monday", planned: packs), ["main", id])
         edits.reset(monday)
-        XCTAssertEqual(edits.packIds(on: "monday", planned: packs),
-                       ["plan-monday-pull", "plan-monday-press", "plan-bike-rower-hiit"])
+        XCTAssertEqual(edits.packIds(on: "monday", planned: packs), ["main", "plan-bike-rower-hiit"])
     }
 
-    // MARK: Small packs
+    // MARK: One list a day
 
-    private func gym(_ key: String) throws -> PlanDay {
+    private func day(_ key: String) throws -> PlanDay {
         try XCTUnwrap(plan.withoutRuns().days.first { $0.key == key })
     }
 
-    /// Every exercise and warmup of a day is in exactly one of its small packs, under an id no other pack has.
-    func testTheSmallPacksHoldEachDaysList() throws {
-        var ids: [String] = []
-        for day in plan.withoutRuns().days where day.key != "sunday" {
-            let parts = try XCTUnwrap(day.parts, day.key)
-            XCTAssertEqual(parts.flatMap(\.exerciseIds).sorted(), day.items.map(\.exerciseId).sorted(), day.key)
-            ids += parts.map(\.id)
+    /// The plan's week: a day is at most a run, one list of exercises (never split by muscle) and a HIIT circuit.
+    func testADayIsItsRunOneListAndItsCircuit() throws {
+        let names = try plan.withoutRuns().days.map { day in
+            PlanEdits().sessions(on: day, planned: plan.planPacks()).map(\.name)
         }
-        XCTAssertNil(try gym("sunday").parts)
-        XCTAssertEqual(ids.count, 18)
-        XCTAssertEqual(Set(ids).count, 18)
-
-        let saturday = try gym("saturday")
-        let packs = PlanEdits().packs(on: saturday, planned: plan.planPacks())
-        XCTAssertEqual(packs.map(\.name), ["Long Run", "Skills", "Core C", "Grip"])
-        XCTAssertEqual(packs.dropFirst().map(\.summary), ["2 exercises", "4 exercises", "1 exercise"])
-        XCTAssertEqual(packs[1].items?.map(\.name), ["Warmup", "L-Sit", "Wall Handstand Hold"])
+        XCTAssertEqual(names, [["Weights A", "Bike HIIT"], ["Interval Run", "Weights B"],
+                               ["Calisthenics A", "HIIT Circuit"], ["Tempo Run", "Calisthenics B"],
+                               ["Weights C", "Bike Sprints"], ["Long Run", "Calisthenics C"], ["Active Recovery"]])
     }
 
-    /// The max set and the volume sets worked out from it are done together.
-    func testVolumeSetsStayWithTheMaxSet() throws {
-        let part = try XCTUnwrap(try gym("wednesday").parts?.first)
-        XCTAssertTrue(part.exerciseIds.contains("max-rep-set"))
-        XCTAssertTrue(part.exerciseIds.contains("volume-sets"))
+    /// The list holds everything the day trains, core and arms included.
+    func testTheListHoldsAllOfTheDaysExercises() throws {
+        for day in plan.withoutRuns().days {
+            let list = try XCTUnwrap(PlanEdits().sessions(on: day, planned: plan.planPacks()).first { $0.isMain })
+            XCTAssertEqual(list.items?.map(\.exerciseId), day.items.map(\.exerciseId), day.key)
+        }
     }
 
-    func testAPlansSmallPackGoesOnAnyDay() throws {
-        let packs = plan.planPacks()
+    /// A strength pack of the user's put on a day is not a workout beside the day's: its exercises join the list.
+    func testAStrengthPackOnADayJoinsItsList() throws {
+        let planned = plan.planPacks()
+        let monday = try day("monday")
         var edits = PlanEdits()
+        let extra = PlanItem(name: "Push-Up", exerciseId: "my-push-up", group: "Mine", kind: .reps, sets: 3,
+                             repMin: 10, repMax: 15, restSec: 60)
+        let already = try XCTUnwrap(monday.items.first { $0.exerciseId == "face-pulls" })
+        edits.savePack(Pack(id: "", name: "Extras", kind: .strength, items: [extra, already]), on: "monday",
+                       planned: planned)
 
-        edits.setDays(["saturday", "monday"], of: "plan-saturday-core-c", planned: packs)
+        let sessions = edits.sessions(on: monday, planned: planned)
 
-        XCTAssertEqual(edits.days(holding: "plan-saturday-core-c", planned: packs), ["monday", "saturday"])
-        let monday = edits.packs(on: try gym("monday"), planned: packs)
-        XCTAssertEqual(monday.map(\.name), ["Pull", "Press", "Bike HIIT", "Core C"])
-        XCTAssertEqual(monday.last?.items?.count, 4)
-
-        edits.setDays(["saturday"], of: "plan-saturday-core-c", planned: packs)
-        XCTAssertNil(edits.dayPacks["monday"], "Back to the plan's own list")
-        XCTAssertNil(edits.dayPacks["saturday"])
-    }
-
-    /// Changed from the library, a plan's pack becomes the user's everywhere it was.
-    func testChangingAPlansSmallPackFromTheLibraryChangesItOnEveryDay() throws {
-        let packs = plan.planPacks()
-        var edits = PlanEdits()
-        edits.addPack("plan-saturday-core-c", to: "monday", planned: packs)
-        var core = try XCTUnwrap(packs.pack("plan-saturday-core-c"))
-        core.items?.removeLast()
-
-        let id = edits.savePack(core, planned: packs)
-
-        XCTAssertNotEqual(id, "plan-saturday-core-c")
-        XCTAssertEqual(edits.days(holding: id, planned: packs), ["monday", "saturday"])
-        XCTAssertEqual(edits.days(holding: "plan-saturday-core-c", planned: packs), [])
-        XCTAssertEqual(edits.packs(on: try gym("saturday"), planned: packs).map(\.id),
-                       ["run", "plan-saturday-skills", id, "plan-saturday-grip"])
-    }
-
-    func testSmallPacksCanAllComeOffADay() throws {
-        let packs = plan.planPacks()
-        var edits = PlanEdits()
-        edits.setDays([], of: "plan-saturday-grip", planned: packs)
-        edits.removePack("plan-saturday-skills", from: "saturday", planned: packs)
-        edits.removePack("plan-saturday-core-c", from: "saturday", planned: packs)
-
-        XCTAssertEqual(edits.packs(on: try gym("saturday"), planned: packs).map(\.id), ["run"],
-                       "No gym workout comes back")
-    }
-
-    /// A day's list saved while it was one gym workout: the small packs take its place.
-    func testASavedGymWorkoutBecomesTheSmallPacks() throws {
-        var edits = PlanEdits()
-        edits.dayPacks["monday"] = ["plan-bike-rower-hiit", "main"]
-
-        XCTAssertEqual(edits.packIds(on: "monday", planned: plan.planPacks()),
-                       ["plan-bike-rower-hiit", "plan-monday-pull", "plan-monday-press"])
-    }
-
-    /// A date already logged as one gym workout stays one.
-    func testADayCanBeReadAsOneWorkout() throws {
-        let whole = plan.planPacks().whole("monday")
-        XCTAssertEqual(whole.ids(on: "monday"), ["main", "plan-bike-rower-hiit"])
-        XCTAssertNotNil(whole.parts["tuesday"])
-    }
-
-    /// Each small pack is its own session, and doing one leaves the others to do.
-    @MainActor func testEachSmallPackIsItsOwnSession() throws {
-        let container = try RepCoachStore.makeContainer(inMemory: true)
-        let recorder = WorkoutRecorder(context: container.mainContext)
-        let packs = PlanEdits().packs(on: try gym("saturday"), planned: plan.planPacks()).filter { $0.kind == .strength }
-
-        let skills = try recorder.startSession(for: "saturday", isDeload: false, pack: packs[0])
-        try recorder.finish(skills)
-        let core = try recorder.startSession(for: "saturday", isDeload: false, pack: packs[1])
-
-        XCTAssertNotEqual(skills.id, core.id)
-        XCTAssertEqual(skills.packName, "Skills")
-        XCTAssertEqual(try recorder.donePackIds(for: "saturday"), ["plan-saturday-skills"])
+        XCTAssertEqual(sessions.map(\.name), ["Weights A", "Bike HIIT"])
+        XCTAssertEqual(sessions.first?.items?.map(\.exerciseId), monday.items.map(\.exerciseId) + ["my-push-up"])
+        XCTAssertEqual(edits.packs(on: monday, planned: planned).map(\.name), ["Weights A", "Bike HIIT", "Extras"],
+                       "Plan still shows the pack, to change it or take it off")
     }
 
     func testEveryExerciseKeepsItsIdAndHasAPrescription() {

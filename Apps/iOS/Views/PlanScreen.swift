@@ -32,15 +32,12 @@ struct PlanScreen: View {
         let day = today.editedPlan.days.first { $0.key == key } ?? today.editedPlan.days[0]
         // The plan's own day, which edits are made against.
         let original = app.plan.days.first { $0.key == day.key } ?? app.plan.days[0]
-        // A day split into small packs is edited pack by pack.
-        let packs = today.packs(on: day)
-        let split = !packs.contains(where: \.isMain)
         NavigationStack(path: $path) {
             Group {
-                if editing, !split {
+                if editing {
                     PlanEditList(day: day, original: original)
                 } else {
-                    content(day: day, original: original, packs: packs, split: split)
+                    content(day: day, original: original)
                 }
             }
             .background(Theme.canvas.ignoresSafeArea())
@@ -64,7 +61,7 @@ struct PlanScreen: View {
             .sheet(item: $editingPack) { pack in
                 PackEditor(pack: pack, dayKey: day.key) { editingPack = nil }
             }
-            .toolbar { toolbar(day: day, original: original, split: split) }
+            .toolbar { toolbar(day: day, original: original) }
             .confirmationDialog("Reset every day and exercise to the plan?", isPresented: $confirmingReset,
                                 titleVisibility: .visible) {
                 Button("Reset everything", role: .destructive, action: resetAll)
@@ -79,7 +76,7 @@ struct PlanScreen: View {
 
     // MARK: A day
 
-    private func content(day: PlanDay, original: PlanDay, packs: [Pack], split: Bool) -> some View {
+    private func content(day: PlanDay, original: PlanDay) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 DayStrip(days: today.plan.days, selected: day.key, todayWeekday: today.todayWeekday) { key in
@@ -87,34 +84,21 @@ struct PlanScreen: View {
                 }
                 header(day)
                 PlanPacksSection(day: day, onEdit: { editingPack = $0 }, onAdd: { addingPack = true })
-                if split {
-                    ForEach(packs.filter { $0.kind == .strength }) { pack in
-                        DepthSection(title: pack.name) {
-                            ForEach(pack.items ?? []) { item in
-                                Button { path.append(item.exerciseId) } label: { PlanRow(item: item) }
-                                    .buttonStyle(RowPressStyle())
-                                if item.id != pack.items?.last?.id { DepthDivider() }
-                            }
-                        }
-                    }
-                } else {
-                    ForEach(day.sections) { section in
-                        DepthSection(title: section.title) {
-                            ForEach(section.items) { item in
-                                Button { path.append(item.exerciseId) } label: { PlanRow(item: item) }
-                                    .buttonStyle(RowPressStyle())
-                                    .contextMenu {
-                                        Button("Remove from \(day.title)", systemImage: "minus.circle",
-                                               role: .destructive) {
-                                            withAnimation { remove(item.exerciseId, from: original) }
-                                        }
+                ForEach(day.sections) { section in
+                    DepthSection(title: section.title) {
+                        ForEach(section.items) { item in
+                            Button { path.append(item.exerciseId) } label: { PlanRow(item: item) }
+                                .buttonStyle(RowPressStyle())
+                                .contextMenu {
+                                    Button("Remove from \(day.title)", systemImage: "minus.circle", role: .destructive) {
+                                        withAnimation { remove(item.exerciseId, from: original) }
                                     }
-                                if item.id != section.items.last?.id { DepthDivider() }
-                            }
+                                }
+                            if item.id != section.items.last?.id { DepthDivider() }
                         }
                     }
-                    addRow
                 }
+                addRow
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
@@ -165,8 +149,8 @@ struct PlanScreen: View {
     // MARK: Toolbar
 
     @ToolbarContentBuilder
-    private func toolbar(day: PlanDay, original: PlanDay, split: Bool) -> some ToolbarContent {
-        if !editing || split {
+    private func toolbar(day: PlanDay, original: PlanDay) -> some ToolbarContent {
+        if !editing {
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
                     Button("Rearrange days", systemImage: "arrow.up.arrow.down") { rearranging = true }
@@ -186,21 +170,14 @@ struct PlanScreen: View {
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            if split {
-                Button { addingPack = true } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel("Add workout")
-            } else {
-                Button { adding = .new } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel("Add exercise")
-                Button(editing ? "Done" : "Edit") {
-                    withAnimation(.snappy) { editing.toggle() }
-                }
-                .fontWeight(editing ? .bold : .regular)
+            Button { adding = .new } label: {
+                Image(systemName: "plus")
             }
+            .accessibilityLabel("Add exercise")
+            Button(editing ? "Done" : "Edit") {
+                withAnimation(.snappy) { editing.toggle() }
+            }
+            .fontWeight(editing ? .bold : .regular)
         }
     }
 
@@ -256,7 +233,7 @@ struct PlanScreen: View {
         case "pack-add":
             addingPack = true
         case "pack-hiit", "pack-picker", "pack-strength", "pack-cardio":
-            let packs = today.packs(on: day)
+            let packs = today.planEdits.packs(on: day, planned: today.planPacks)
             let wanted: Pack.Kind = screen == "pack-strength" ? .strength : screen == "pack-cardio" ? .cardio : .intervals
             editingPack = packs.first { $0.kind == wanted && !$0.isMain }
         default:

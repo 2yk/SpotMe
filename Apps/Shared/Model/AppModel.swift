@@ -140,7 +140,8 @@ final class AppModel {
         try edits.save(to: context)
     }
 
-    /// `-samplePacks YES`: Monday with its run, the gym workout, a calisthenics list and a HIIT circuit.
+    /// `-samplePacks YES`: Monday with its run, the gym workout, a calisthenics pack (its exercises join the
+    /// gym workout's) and a HIIT circuit.
     private static func seedSamplePacks(_ context: ModelContext, planPacks: PlanPacks) throws {
         func move(_ name: String, _ id: String, sets: Int, reps: ClosedRange<Int>) -> PlanItem {
             PlanItem(name: name, exerciseId: id, group: "Calisthenics", kind: .reps, sets: sets,

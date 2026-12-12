@@ -119,7 +119,8 @@ final class HistoryModel {
         let stored = (try? context.fetch(FetchDescriptor<WorkoutSession>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
         sessionCount = stored.count
         firstSessionDate = stored.last?.date
-        let packs = PlanEdits.load(from: context).packs
+        let edits = PlanEdits.load(from: context)
+        let packs = edits.packs
         sessions = stored.map { session in
             // A workout from before this plan is named and counted by the plan it was done on.
             let then = session.date < Plan.bundledSince ? Plan.previousGym : nil
@@ -130,7 +131,8 @@ final class HistoryModel {
                 ? retired ?? day?.headline ?? session.dayKey.capitalized
                 : session.packName ?? "Workout"
             // The list's length: the day's, or the pack's as it stands.
-            let listed = session.isMain ? day?.items.count
+            let listed = session.isMain
+                ? day.map { then == nil ? edits.combined($0, planned: planPacks).items.count : $0.items.count }
                 : session.packId.flatMap { (packs[$0] ?? planPacks.pack($0))?.items?.count }
             return SessionRow(session: session, name: name,
                               minutes: seconds.flatMap { $0 >= 60 ? Int(($0 / 60).rounded()) : nil },

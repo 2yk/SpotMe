@@ -10,12 +10,12 @@ enum ComplicationPublisher {
         // Which workout is on which weekday, when the user has rearranged them: the complication follows it.
         if ComplicationState.saveSchedule(today.planEdits.schedule) { WidgetCenter.shared.reloadTimelines(ofKind: "StartWorkout") }
         // The complication is about the calendar day's plan day, not another day picked in the app, and about the
-        // gym workout or the day's small packs, not a list beside them.
+        // day's sessions, not a list of its own started from Other workout.
         let progress = today.progress
         guard today.isToday, !today.isOffDay, progress.total > 0 else { return }
         let started = workout.isRunning || progress.started
-        // A split day is done when every session of it is, its run and circuit included.
-        let finished = today.isSplit ? today.nextPackName == nil : progress.finished
+        // A day of several sessions is done when every one of them is, its run and circuit included.
+        let finished = today.packs.count > 1 ? today.nextPackName == nil : progress.finished
         let phase: ComplicationState.Phase = finished ? .finished : started ? .running : .notStarted
         let next = today.activityPack?.name ?? today.queue.upNext.map(\.name).joined(separator: " + ")
         let state = ComplicationState(

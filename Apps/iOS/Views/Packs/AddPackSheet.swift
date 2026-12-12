@@ -109,7 +109,7 @@ struct AddPackSheet: View {
          Pack(id: "", name: "HIIT", kind: .intervals, intervals: IntervalWorkout(style: .hiit, restSec: 30, rounds: 4))),
         ("Core", "A short circuit of core moves",
          Pack(id: "", name: "Core", kind: .intervals, intervals: IntervalWorkout(style: .core))),
-        ("Strength pack", "Calisthenics or any exercises, logged set by set",
+        ("Strength pack", "Exercises logged set by set. On a day they join its workout",
          Pack(id: "", name: "Calisthenics", kind: .strength, items: [])),
     ]
 }

@@ -19,21 +19,18 @@ final class TodayModel {
     @ObservationIgnored var calendar = Calendar.current
 
     private(set) var dayKey: String
-    /// The day's packs in order. A day the plan splits has its small packs in place of the gym workout.
+    /// The day's sessions in order, each its own workout: one list of exercises, and its runs and circuits.
     private(set) var packs: [Pack] = []
-    /// The day's list is split into small packs.
-    private(set) var isSplit = false
     /// Ids of the packs with a finished session today.
     private(set) var donePacks: Set<String> = []
-    /// The strength pack on show: the one picked, or on a split day the next one to do; nil: the gym workout.
-    /// Everything below (`day`, `session`, the queue and targets) is then that pack's.
+    /// A list of its own, started from Other workout; nil: the day's list. Everything below (`day`, `session`, the
+    /// queue and targets) is then that list's.
     private(set) var packId: String?
     /// That pack.
     private(set) var listPack: Pack?
-    /// Where the day stands as a whole, over all of its small packs.
+    /// Where the list on show stands.
     private(set) var progress = DayProgress()
-    /// The day's packs are its sessions, each its own workout. On a split day, the one that is next with nothing
-    /// picked; nil once all are done.
+    /// On a day with several sessions, the one that is next with nothing picked; nil once all are done.
     private(set) var nextPackName: String?
     /// The run or circuit that has the day's button: the one picked, or next in the day's order. Nil while a list
     /// of exercises has it, and once everything is done.
@@ -186,12 +183,8 @@ final class TodayModel {
     /// The pack on show, when it is one the user made or changed.
     var ownPack: Pack? { packId.flatMap { planEdits.packs[$0] } }
 
-    /// A list that isn't part of the day's run through its packs: started from Other workout, or a list beside the
-    /// gym workout. Today then shows that list alone, with the way back.
-    var isOffDay: Bool {
-        guard let packId else { return false }
-        return !isSplit || !packs.contains { $0.id == packId }
-    }
+    /// A list started from Other workout: Today then shows it alone, with the way back.
+    var isOffDay: Bool { packId != nil }
 
     private var pickKey: String {
         let date = calendar.dateComponents([.year, .month, .day], from: .now)
@@ -239,17 +232,15 @@ final class TodayModel {
             edited.days[index].items = edited.days[index].items.map { $0.applying(overrides[$0.exerciseId]) }
         }
         update(\.editedPlan, edited)
-        guard let planned = edited.days.first(where: { $0.key == dayKey }) else { return }
+        guard let planDay = edited.days.first(where: { $0.key == dayKey }) else { return }
+        // All the day's strength work is one list, any strength pack put on the day included.
+        let planned = planEdits.combined(planDay, planned: planPacks)
 
         let sessions = (try? recorder.sessions(for: dayKey, on: .now)) ?? []
-        // A date already logged as one gym workout (before the day was split) stays one.
-        let loggedWhole = sessions.contains { $0.isMain && !$0.logs.isEmpty }
-        let dayList = planEdits.packs(on: planned, planned: loggedWhole ? planPacks.whole(dayKey) : planPacks)
-        let split = !dayList.contains(where: \.isMain)
-        let lists = dayList.filter { $0.kind == .strength && !$0.isMain }
+        let dayList = planEdits.sessions(on: planDay, planned: planPacks)
         let done = Set(sessions.filter { $0.endedAt != nil }.map { $0.packId ?? Pack.mainId })
         let next = Self.nextSession(of: dayList, sessions: sessions)
-        update(\.nextPackName, split ? next?.name : nil)
+        update(\.nextPackName, dayList.count > 1 ? next?.name : nil)
         let pick = defaults.string(forKey: pickKey)
         var picked = pick.flatMap { id in
             dayList.first { $0.id == id } ?? planEdits.packs[id] ?? planPacks.pack(id)
@@ -259,17 +250,16 @@ final class TodayModel {
         // The run or circuit on show; a list of exercises is kept behind it for the targets.
         let focus = picked ?? next
         let activity = focus.flatMap { $0.kind == .strength ? nil : $0 }
-        var shown = activity == nil ? focus.flatMap { $0.isMain ? nil : $0 } : nil
-        if shown == nil, split { shown = Self.nextList(of: lists, sessions: sessions) }
+        // A list of its own, started from Other workout; nil for the day's.
+        let shown = activity == nil ? focus.flatMap { $0.isMain ? nil : $0 } : nil
         if shown?.id != packId { promotedId = nil }
         update(\.activityPack, activity)
         update(\.isDayDone, dayList.count > 1 && picked == nil && dayList.allSatisfy { done.contains($0.id) })
         update(\.packs, dayList)
-        update(\.isSplit, split)
         update(\.packId, shown?.id)
         update(\.listPack, shown)
 
-        let session = split && shown == nil ? nil : sessions.first { $0.packId == shown?.id }
+        let session = sessions.first { $0.packId == shown?.id }
         if session !== self.session { self.session = session }
         update(\.isDeload, session?.isDeload ?? settings.isDeload(on: .now, plan: plan, calendar: calendar))
         update(\.donePacks, done)
@@ -278,12 +268,9 @@ final class TodayModel {
         // below then works on the swapped-in exercises.
         var list = planned
         if let shown {
-            // One of a split day's packs keeps the day's workout under its name: "Core C · Calisthenics C".
-            list.focus = split && lists.contains { $0.id == shown.id } ? "\(shown.name) · \(planned.headline)" : shown.name
+            list.focus = shown.name
             list.items = shown.items ?? []
             list.time = shown.summary
-        } else if split {
-            list.items = []
         }
         listItems = list.items
         let swapped = ExerciseDatabase.shared?.applying(swapMarks.swaps(dayKey: dayKey, date: stamp), to: list)
@@ -313,9 +300,8 @@ final class TodayModel {
 
         if let promotedId, statuses[promotedId]?.isFinished == true { self.promotedId = nil }
         update(\.queue, TodayQueue(items: day.items, statuses: statuses, promoted: promotedId, waiting: waiting))
-        update(\.progress, split ? DayProgress(packs: lists, sessions: sessions)
-            : DayProgress(done: queue.doneCount, total: queue.totalCount, started: session?.logs.isEmpty == false,
-                          finished: session?.endedAt != nil))
+        update(\.progress, DayProgress(done: queue.doneCount, total: queue.totalCount,
+                                       started: session?.logs.isEmpty == false, finished: session?.endedAt != nil))
         onRefresh?()
     }
 
@@ -334,12 +320,6 @@ final class TodayModel {
             return after
         }
         return packs.first { !done.contains($0.id) }
-    }
-
-    /// The small pack whose exercises are loaded on a split day when no list is on show: the next one to do, else
-    /// the last.
-    private static func nextList(of lists: [Pack], sessions: [WorkoutSession]) -> Pack? {
-        nextSession(of: lists, sessions: sessions) ?? lists.last
     }
 
     private func update<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<TodayModel, Value>, _ value: Value) {
@@ -534,24 +514,6 @@ struct DayProgress: Equatable {
     var total = 0
     var started = false
     var finished = false
-
-    init(done: Int = 0, total: Int = 0, started: Bool = false, finished: Bool = false) {
-        self.done = done
-        self.total = total
-        self.started = started
-        self.finished = finished
-    }
-
-    /// Over a split day's small packs: finished once every one of them is.
-    init(packs: [Pack], sessions: [WorkoutSession]) {
-        let pairs = packs.map { pack in (pack, sessions.first { $0.packId == pack.id }) }
-        total = packs.reduce(0) { $0 + ($1.items?.count ?? 0) }
-        done = pairs.reduce(0) { sum, pair in
-            sum + min(pair.1?.statuses.values.filter(\.isFinished).count ?? 0, pair.0.items?.count ?? 0)
-        }
-        started = pairs.contains { $0.1?.logs.isEmpty == false }
-        finished = !pairs.isEmpty && pairs.allSatisfy { $0.1?.endedAt != nil }
-    }
 }
 
 extension TodayModel {

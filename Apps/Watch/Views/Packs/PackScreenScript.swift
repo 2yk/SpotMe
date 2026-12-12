@@ -36,8 +36,8 @@ extension ScreenScript {
             }
         }
         let run = today.packs.first { $0.kind == .cardio }
-        // A list the user made, not one of the plan's small packs.
-        let own = today.packs.first { $0.kind == .strength && today.planEdits.packs[$0.id] != nil }
+        // A list the user made. On a day its exercises are in the day's list; alone it starts from Other workout.
+        let own = today.planEdits.packs.values.first { $0.kind == .strength }
         let hiit = Pack.starters[1], core = Pack.starters[0]
         // The plan's own circuit on the day shown.
         let circuit = today.packs.first { $0.kind == .intervals }
@@ -81,7 +81,8 @@ extension ScreenScript {
             // Every session of the day finished, each its own workout.
             for pack in today.packs {
                 let session = pack.kind == .strength
-                    ? try? today.recorder.startSession(for: today.dayKey, on: .now, isDeload: false, pack: pack)
+                    ? try? today.recorder.startSession(for: today.dayKey, on: .now, isDeload: false,
+                                                       pack: pack.isMain ? nil : pack)
                     : try? today.recorder.startActivity(pack, dayKey: today.dayKey)
                 if let session { try? today.recorder.finish(session) }
             }

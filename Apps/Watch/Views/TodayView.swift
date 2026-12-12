@@ -518,7 +518,7 @@ struct TodayView: View {
             return
         }
         path.removeAll()
-        // The complication and the phone start the day's own list, or on a split day the next small pack.
+        // The complication and the phone start the day's next session, not a list of its own.
         if url.host == "start", !workout.health.isActive { today.selectPack(nil) }
         let running = workout.isRunning
         // A workout under way stays on its own day; going to today's would drop its screen.

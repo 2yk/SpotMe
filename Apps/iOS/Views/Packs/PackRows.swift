@@ -6,8 +6,6 @@ struct PhonePackRow: View {
     let pack: Pack
     var detail: String?
     var done = false
-    /// The pack whose exercises the screen shows below.
-    var shown = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -15,7 +13,7 @@ struct PhonePackRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(pack.name)
                     .font(PhoneFont.headline)
-                    .foregroundStyle(shown ? Theme.volt : done ? Theme.text2 : .white)
+                    .foregroundStyle(done ? Theme.text2 : .white)
                     .lineLimit(2)
                 Text(detail ?? pack.summary)
                     .font(PhoneFont.sub)
@@ -34,7 +32,6 @@ struct PhonePackRow: View {
         .frame(minHeight: 64)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(shown ? .isSelected : [])
     }
 }
 
@@ -52,7 +49,6 @@ struct PackIcon: View {
 }
 
 /// Today, on a day with more than the gym workout: all of the day's workouts in order, each with a check once done.
-/// A split day's small packs are picked here: a tap shows that pack's exercises below.
 struct TodayPacksSection: View {
     @Environment(TodayModel.self) private var today
     let onOpen: (Pack) -> Void
@@ -63,12 +59,7 @@ struct TodayPacksSection: View {
                 let done = today.donePacks.contains(pack.id)
                 if pack.isMain {
                     // The gym workout is the rest of this screen.
-                    PhonePackRow(pack: pack, detail: "\(today.day.items.count) exercises", done: done)
-                } else if today.isSplit, pack.kind == .strength {
-                    Button { withAnimation(.snappy) { today.selectPack(pack.id) } } label: {
-                        PhonePackRow(pack: pack, done: done, shown: today.packId == pack.id)
-                    }
-                    .buttonStyle(RowPressStyle())
+                    PhonePackRow(pack: pack, done: done)
                 } else {
                     Button { onOpen(pack) } label: { PhonePackRow(pack: pack, done: done) }
                         .buttonStyle(RowPressStyle())
@@ -79,8 +70,8 @@ struct TodayPacksSection: View {
     }
 }
 
-/// The day's workouts on Plan: in order, each with a menu to move it or take it off the day, and Add workout. Where
-/// the day has one gym workout, it stays and its exercises are listed below.
+/// The day's workouts on Plan: in order, each with a menu to move it or take it off the day, and Add workout. The
+/// gym workout stays on every day; its exercises are listed below. A strength pack's exercises join it.
 struct PlanPacksSection: View {
     @Environment(TodayModel.self) private var today
     @Environment(PhoneSync.self) private var sync
@@ -95,12 +86,15 @@ struct PlanPacksSection: View {
             ForEach(Array(packs.enumerated()), id: \.element.id) { index, pack in
                 HStack(spacing: 0) {
                     if pack.isMain {
-                        PhonePackRow(pack: pack, detail: "\(day.items.count) exercises, below")
+                        PhonePackRow(pack: pack, detail: "\(dayList(pack).summary), below")
                     } else {
-                        Button { onEdit(pack) } label: { PhonePackRow(pack: pack) }
+                        Button { onEdit(pack) } label: {
+                            PhonePackRow(pack: pack, detail: pack.kind == .strength
+                                ? "\(pack.summary) · in the day's workout" : nil)
+                        }
                             .buttonStyle(RowPressStyle())
                     }
-                    if packs.count > 1 || !pack.isMain { menu(pack, at: index, in: packs) }
+                    if packs.count > 1 { menu(pack, at: index, in: packs) }
                 }
                 DepthDivider()
             }
@@ -118,6 +112,13 @@ struct PlanPacksSection: View {
             }
             .buttonStyle(RowPressStyle())
         }
+    }
+
+    /// The day's workout with what is in it, counted as Today counts it.
+    private func dayList(_ main: Pack) -> Pack {
+        var main = main
+        main.items = today.planEdits.combined(day, planned: today.planPacks).items
+        return main
     }
 
     private func menu(_ pack: Pack, at index: Int, in packs: [Pack]) -> some View {

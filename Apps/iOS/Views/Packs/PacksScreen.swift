@@ -1,7 +1,7 @@
 import SwiftUI
 import RepCoachCore
 
-/// The library: every small pack there is, the user's and the plan's, each with the days it is on. A tap edits it
+/// The library: every pack there is, the user's and the plan's, each with the days it is on. A tap edits it
 /// and puts it on any days; + makes a new one. No day has to be opened first.
 struct PacksScreen: View {
     @Environment(TodayModel.self) private var today
