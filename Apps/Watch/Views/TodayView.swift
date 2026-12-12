@@ -1,8 +1,10 @@
 import SwiftUI
 import RepCoachCore
 
-/// The watch home: one button to start (or continue) the workout, then the day's items in plan order, then
-/// what's done. Tapping an item does it now; the workout then carries on through the rest by itself.
+/// The watch home: the day's sessions, one at a time. The one the day has reached has the button to start (or
+/// continue) it, whether it is a list of exercises, a run or a circuit; under it what it holds, then the day's
+/// other sessions. Each is its own workout. In a list, tapping an item does it now; the workout then carries on
+/// through the rest by itself.
 struct TodayView: View {
     @Environment(TodayModel.self) private var today
     @Environment(WorkoutModel.self) private var workout
@@ -16,6 +18,8 @@ struct TodayView: View {
     @State private var confirmingDiscard = false
     /// The open row being swapped (from its swipe action).
     @State private var swapping: PlanItem?
+    /// Outdoor or Indoor, when picked for the run about to start.
+    @State private var runPlace: CardioActivity?
 
     enum Route: Hashable {
         case workout
@@ -38,20 +42,23 @@ struct TodayView: View {
         NavigationStack(path: $path) {
             ScrollViewReader { proxy in
                 list
-                    // Another pack took the list, from a row further down or by finishing one: back to its button.
-                    .onChange(of: today.packId) { proxy.scrollTo(Self.top, anchor: .bottom) }
+                    // Another session took the screen, from a row further down or by finishing one: back to its button.
+                    .onChange(of: shownSessionId) {
+                        runPlace = nil
+                        proxy.scrollTo(Self.top, anchor: .bottom)
+                    }
                     #if DEBUG
                     .task { await ScreenScript.scroll(proxy, today: today) }
                     #endif
             }
-            .barTitle("\(today.queue.doneCount)/\(today.queue.totalCount)", titleColor, root: true)
+            .barTitle(barCount, titleColor, root: true)
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .workout:
                     WorkoutPager(onList: { path.removeAll() })
                         .navigationBarBackButtonHidden(true)
                 case .pack:
-                    PackScreen()
+                    PackScreen(onList: { path.removeAll() })
                 #if DEBUG
                 case .complications:
                     ComplicationGallery()
@@ -75,8 +82,7 @@ struct TodayView: View {
             }
             // A relaunch in the middle of a run: HealthKit hands the workout back after Today is up.
             .onChange(of: workout.health.state, initial: true) { _, _ in
-                packs.restore()
-                if packs.isRunning { path = [.pack] }
+                if packs.restore() { path = [.pack] }
             }
             .sheet(isPresented: $choosingOther) {
                 OtherWorkoutSheet { pack in
@@ -142,10 +148,13 @@ struct TodayView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                } else {
-                    ForEach(packsBeforeList) { packRow($0) }
                 }
-                if workout.isDayFinished {
+                if let activity {
+                    activityHeader(activity)
+                } else if today.isDayDone {
+                    DayLine(day: planDay, isDeload: today.isDeload) { leaveList { choosingDay = true } }
+                    AllDoneCard(count: today.packs.count, day: planDay.headline, minutes: nil, onFinish: nil)
+                } else if workout.isDayFinished {
                     // Finished: the day, how it went, and what is left to do again.
                     DayLine(day: today.day, isDeload: today.isDeload) { leaveList { choosingDay = true } }
                     FinishedCard(detail: finishedDetail) { workout.summary = workout.finishedSummary() }
@@ -179,10 +188,13 @@ struct TodayView: View {
             .listRowInsets(rowInsets(top: Metrics.rootTop, bottom: pt(-1.5)))
             .id(Self.top)
 
-            if workout.isDayFinished, !openItems.isEmpty {
+            if let activity {
+                activityRows(activity)
+            }
+            if showsItems, workout.isDayFinished, !openItems.isEmpty {
                 eyebrow("Not done")
             }
-            ForEach(openItems) { item in
+            ForEach(showsItems ? openItems : []) { item in
                 Button {
                     // On a finished day a tap on an open row is Start again, starting on that row.
                     if workout.isDayFinished { workout.startAgain(opening: item) } else { workout.open(item) }
@@ -213,7 +225,7 @@ struct TodayView: View {
                 }
             }
 
-            if !today.queue.finished.isEmpty {
+            if showsItems, !today.queue.finished.isEmpty {
                 eyebrow("Done")
                 ForEach(today.queue.finished) { item in
                     // A row skipped for the day says "tap to do it": a tap opens it again and starts it.
@@ -238,9 +250,9 @@ struct TodayView: View {
             }
 
             if !today.isOffDay {
-                if !packsBesideList.isEmpty {
-                    eyebrow("Also today")
-                    ForEach(packsBesideList) { pack in
+                if !otherSessions.isEmpty {
+                    eyebrow(today.isDayDone ? "Today" : "Also today")
+                    ForEach(otherSessions) { pack in
                         packRow(pack)
                             .listRowBackground(Color.clear)
                             .listRowInsets(rowInsets())
@@ -255,11 +267,10 @@ struct TodayView: View {
                 .buttonStyle(TextButtonStyle())
                 .id("other-workout")
                 .listRowBackground(Color.clear)
-                .listRowInsets(rowInsets(top: pt(4),
-                                         bottom: workout.canFinish || workout.canDiscard ? pt(0) : Metrics.bottom))
+                .listRowInsets(rowInsets(top: pt(4), bottom: showsEnding ? pt(0) : Metrics.bottom))
             }
 
-            if workout.canFinish || workout.canDiscard {
+            if showsEnding {
                 VStack(spacing: pt(2)) {
                     if workout.canFinish, !today.queue.isComplete {
                         Button("Finish workout", action: askToFinish)
@@ -292,45 +303,141 @@ struct TodayView: View {
     /// "Monday".
     private var weekdayName: String { today.day.title }
 
-    /// The packs above the list on show: those ahead of it in the day. On a split day only a run or circuit still
-    /// to do goes there, so the day's button stays near the top whichever small pack is on show.
-    private var packsBeforeList: [Pack] {
-        let shown = today.packId ?? Pack.mainId
-        guard let index = today.packs.firstIndex(where: { $0.id == shown }) else { return [] }
-        return today.packs.prefix(index).filter {
-            !today.isSplit || ($0.kind != .strength && !today.donePacks.contains($0.id))
-        }
+    /// The run or circuit on show: one recording, else the one that has the day's button.
+    private var activity: Pack? {
+        if packs.isRunning { return packs.pack }
+        return today.isOffDay || today.isDayDone ? nil : today.activityPack
     }
 
-    /// Every other pack of the day, listed under the list on show.
-    private var packsBesideList: [Pack] {
-        let above = Set(packsBeforeList.map(\.id) + [today.packId ?? Pack.mainId])
-        return today.packs.filter { !above.contains($0.id) }
+    /// The session on show, which the rows below the list leave out.
+    private var shownSessionId: String? {
+        if let activity { return activity.id }
+        return today.isDayDone ? nil : today.packId ?? Pack.mainId
     }
+
+    /// The day's other sessions, in its order.
+    private var otherSessions: [Pack] { today.packs.filter { $0.id != shownSessionId } }
+
+    /// Today shows a list's exercises.
+    private var showsItems: Bool { activity == nil && !today.isDayDone }
+
+    /// Finish and Discard belong to the list of exercises on show.
+    private var showsEnding: Bool { showsItems && (workout.canFinish || workout.canDiscard) }
+
+    /// A day of several sessions counts them; a day of one counts its exercises.
+    private var hasSessions: Bool { today.packs.count > 1 && !today.isOffDay }
+
+    private var sessionsDone: Int { today.packs.count { today.donePacks.contains($0.id) } }
+
+    private var barCount: String {
+        hasSessions ? "\(sessionsDone)/\(today.packs.count)" : "\(today.queue.doneCount)/\(today.queue.totalCount)"
+    }
+
+    /// The day as the plan has it, whichever session is on show.
+    private var planDay: PlanDay { today.editedPlan.days.first { $0.key == today.dayKey } ?? today.day }
 
     private func packRow(_ pack: Pack) -> some View {
-        Button { start(pack) } label: {
+        Button { choose(pack) } label: {
             PackRow(pack: pack, done: today.donePacks.contains(pack.id))
         }
         .buttonStyle(RowButtonStyle())
     }
 
-    /// Off a strength list of the user's, to the gym workout or another day; not while its workout records.
+    /// A run or circuit as the day's session: its name, and the same button a list of exercises has.
+    @ViewBuilder
+    private func activityHeader(_ pack: Pack) -> some View {
+        let done = !packs.isRunning && today.donePacks.contains(pack.id)
+        if packs.isRunning, workout.health.isActive {
+            RunningHeader(day: planDay, isDeload: today.isDeload, paused: packs.isPaused) {
+                leaveList { choosingDay = true }
+            }
+        } else {
+            DayHeader(day: planDay, title: pack.name, subtitle: done ? "Done today" : planDay.headline,
+                      isDeload: today.isDeload) { leaveList { choosingDay = true } }
+        }
+        if packs.isRunning {
+            StartButton(started: true, paused: packs.isPaused, next: pack.name) { path = [.pack] }
+        } else {
+            StartButton(started: false, paused: false, next: nil) { startActivity(pack) }
+            if pack.activity?.isRun == true {
+                RunPlacePicker(selection: runPlace ?? pack.activity) { runPlace = $0 }
+            }
+        }
+    }
+
+    /// What the run or circuit holds, where a list has its exercises.
+    @ViewBuilder
+    private func activityRows(_ pack: Pack) -> some View {
+        if let moves = pack.intervals?.moves {
+            Text(pack.summary)
+                .role(.detail, Theme.text2)
+                .padding(.horizontal, pt(4))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .listRowBackground(Color.clear)
+                .listRowInsets(rowInsets(top: pt(4)))
+            ForEach(moves) { move in
+                MoveRow(move: move)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(rowInsets())
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                // An interval run has no target: the plan's instructions say it all.
+                if pack.goalKm != nil || pack.goalMinutes != nil || pack.note == nil {
+                    Text(pack.goalText).role(.row)
+                }
+                if let note = pack.note {
+                    Text(note)
+                        .role(.small.weight(.medium), Theme.text3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(EdgeInsets(top: pt(6), leading: pt(10), bottom: pt(7), trailing: pt(10)))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .surface()
+            .accessibilityElement(children: .combine)
+            .listRowBackground(Color.clear)
+            .listRowInsets(rowInsets())
+        }
+    }
+
+    /// Off the session on show, to another one or another day; not while its workout records.
     private func leaveList(_ leave: () -> Void) {
-        if let list = today.listPack, workout.health.isActive {
+        if packs.isRunning {
+            finishFirst = packs.pack?.name
+        } else if let list = today.listPack, workout.health.isActive {
             finishFirst = list.name
         } else {
             leave()
         }
     }
 
-    /// A pack was tapped: a list of exercises takes Today's place, anything else opens its ready screen.
+    /// One Health workout at a time: says what has to be finished first, if anything is recording.
+    private func isRecording() -> Bool {
+        guard workout.health.isActive || packs.isRunning else { return false }
+        finishFirst = packs.pack?.name ?? today.listPack?.name ?? today.day.headline
+        return true
+    }
+
+    /// A session tapped in the day's list: it takes the day's button.
+    private func choose(_ pack: Pack) {
+        guard !isRecording() else { return }
+        today.selectPack(pack.id)
+        workout.reconcile()
+    }
+
+    /// Start, for a run or circuit of the day.
+    private func startActivity(_ pack: Pack) {
+        guard !isRecording() else { return }
+        packs.open(pack)
+        if pack.activity?.isRun == true, let runPlace { packs.activity = runPlace }
+        packs.start()
+        path = [.pack]
+    }
+
+    /// Picked from Other workout: a list takes Today's place, anything else opens its ready screen.
     private func start(_ pack: Pack) {
-        // One Health workout at a time.
-        if workout.health.isActive, !packs.isRunning {
-            finishFirst = today.day.headline
-            return
-        }
+        guard !isRecording() else { return }
         if pack.kind == .strength {
             // A pack from Other workout that isn't on the day is still the user's own.
             today.selectPack(pack.isMain ? nil : pack.id)
@@ -361,7 +468,9 @@ struct TodayView: View {
 
     /// Volt; amber while paused; mint once the day is finished.
     private var titleColor: Color {
-        workout.isPaused ? Theme.amber : workout.isDayFinished ? Theme.mint : Theme.volt
+        if workout.isPaused { return Theme.amber }
+        let finished = hasSessions ? sessionsDone == today.packs.count : workout.isDayFinished
+        return finished ? Theme.mint : Theme.volt
     }
 
     /// The Finished card's second line: "48 min · Hard 7", or "48 min · 342 kcal" without an effort.
@@ -414,6 +523,10 @@ struct TodayView: View {
         let running = workout.isRunning
         // A workout under way stays on its own day; going to today's would drop its screen.
         if !running { today.showToday() }
+        if url.host == "start", !running, let next = today.activityPack {
+            startActivity(next)
+            return
+        }
         switch OpenFromOutside.decide(isRunning: running, isFinished: workout.isDayFinished,
                                       isComplete: today.queue.isComplete, wantsStart: url.host == "start") {
         case .continueWorkout, .startToday:
@@ -539,6 +652,9 @@ private struct StartButton: View {
 /// Before the workout: the day, its name and what it trains.
 private struct DayHeader: View {
     let day: PlanDay
+    /// A run's or circuit's name and the day's workout, in place of the day's own two lines.
+    var title: String?
+    var subtitle: String?
     let isDeload: Bool
     let action: () -> Void
 
@@ -558,8 +674,9 @@ private struct DayHeader: View {
                             .background(Capsule().fill(Theme.ember))
                     }
                 }
-                Text(day.headline).role(.titleXL).lineLimit(day.headlineLines).minimumScaleFactor(0.6)
-                Text(day.subtitle)
+                Text(title ?? day.headline).role(.titleXL).lineLimit(title == nil ? day.headlineLines : 2)
+                    .minimumScaleFactor(0.6)
+                Text(subtitle ?? day.subtitle)
                     .role(.detail, Theme.text2)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)

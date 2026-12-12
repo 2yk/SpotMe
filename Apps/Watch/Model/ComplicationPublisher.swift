@@ -14,8 +14,10 @@ enum ComplicationPublisher {
         let progress = today.progress
         guard today.isToday, !today.isOffDay, progress.total > 0 else { return }
         let started = workout.isRunning || progress.started
-        let phase: ComplicationState.Phase = progress.finished ? .finished : started ? .running : .notStarted
-        let next = today.queue.upNext.map(\.name).joined(separator: " + ")
+        // A split day is done when every session of it is, its run and circuit included.
+        let finished = today.isSplit ? today.nextPackName == nil : progress.finished
+        let phase: ComplicationState.Phase = finished ? .finished : started ? .running : .notStarted
+        let next = today.activityPack?.name ?? today.queue.upNext.map(\.name).joined(separator: " + ")
         let state = ComplicationState(
             date: SwapMarks.stamp(.now, calendar: today.calendar), phase: phase,
             next: phase == .running && !next.isEmpty ? next : nil, done: progress.done, total: progress.total)

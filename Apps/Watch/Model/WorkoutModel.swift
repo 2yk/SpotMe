@@ -390,8 +390,8 @@ final class WorkoutModel {
         let sets = finished?.countedSetCount ?? 0
         pendingSummary = Summary(title: today.day.headline, savedToHealth: workoutId != nil, duration: duration,
                                  averageHeartRate: average, energy: energy, sets: sets)
-        // On a split day the next pack takes Today's place.
-        if today.isSplit, !today.isOffDay {
+        // On a day with several sessions the next one takes Today's place.
+        if today.packs.count > 1, !today.isOffDay {
             today.selectPack(nil)
         } else {
             today.refresh()

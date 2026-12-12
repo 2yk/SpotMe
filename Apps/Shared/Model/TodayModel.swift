@@ -32,8 +32,14 @@ final class TodayModel {
     private(set) var listPack: Pack?
     /// Where the day stands as a whole, over all of its small packs.
     private(set) var progress = DayProgress()
-    /// On a split day, the pack that is next with nothing picked.
+    /// The day's packs are its sessions, each its own workout. On a split day, the one that is next with nothing
+    /// picked; nil once all are done.
     private(set) var nextPackName: String?
+    /// The run or circuit that has the day's button: the one picked, or next in the day's order. Nil while a list
+    /// of exercises has it, and once everything is done.
+    private(set) var activityPack: Pack?
+    /// Every session of a day with several is done, and none has been picked to look at.
+    private(set) var isDayDone = false
     /// The list on show before today's swaps.
     @ObservationIgnored private var listItems: [PlanItem] = []
     /// The plan day with the user's edits and overrides applied.
@@ -166,7 +172,7 @@ final class TodayModel {
         refresh()
     }
 
-    /// Picks the strength pack to show; nil goes back to the gym workout, or on a split day to the next one to do.
+    /// Picks the session to show; nil goes back to the next one to do (on a day with only the gym workout, to it).
     /// The pick holds for the day.
     func selectPack(_ id: String?) {
         if let id {
@@ -241,14 +247,23 @@ final class TodayModel {
         let dayList = planEdits.packs(on: planned, planned: loggedWhole ? planPacks.whole(dayKey) : planPacks)
         let split = !dayList.contains(where: \.isMain)
         let lists = dayList.filter { $0.kind == .strength && !$0.isMain }
-        update(\.nextPackName, split ? Self.nextPack(of: lists, sessions: sessions)?.name : nil)
-        var shown = defaults.string(forKey: pickKey).flatMap { id in
-            lists.first { $0.id == id } ?? planEdits.packs[id] ?? planPacks.pack(id)
+        let done = Set(sessions.filter { $0.endedAt != nil }.map { $0.packId ?? Pack.mainId })
+        let next = Self.nextSession(of: dayList, sessions: sessions)
+        update(\.nextPackName, split ? next?.name : nil)
+        let pick = defaults.string(forKey: pickKey)
+        var picked = pick.flatMap { id in
+            dayList.first { $0.id == id } ?? planEdits.packs[id] ?? planPacks.pack(id)
         }
-        // A pick deleted or no longer a list of exercises.
-        if shown?.kind != .strength { shown = nil }
-        if shown == nil, split { shown = Self.nextPack(of: lists, sessions: sessions) }
+        // A run or circuit taken off the day, or a pick deleted.
+        if let found = picked, found.kind != .strength, !dayList.contains(where: { $0.id == found.id }) { picked = nil }
+        // The run or circuit on show; a list of exercises is kept behind it for the targets.
+        let focus = picked ?? next
+        let activity = focus.flatMap { $0.kind == .strength ? nil : $0 }
+        var shown = activity == nil ? focus.flatMap { $0.isMain ? nil : $0 } : nil
+        if shown == nil, split { shown = Self.nextList(of: lists, sessions: sessions) }
         if shown?.id != packId { promotedId = nil }
+        update(\.activityPack, activity)
+        update(\.isDayDone, dayList.count > 1 && picked == nil && dayList.allSatisfy { done.contains($0.id) })
         update(\.packs, dayList)
         update(\.isSplit, split)
         update(\.packId, shown?.id)
@@ -257,7 +272,7 @@ final class TodayModel {
         let session = split && shown == nil ? nil : sessions.first { $0.packId == shown?.id }
         if session !== self.session { self.session = session }
         update(\.isDeload, session?.isDeload ?? settings.isDeload(on: .now, plan: plan, calendar: calendar))
-        update(\.donePacks, Set(sessions.filter { $0.endedAt != nil }.map { $0.packId ?? Pack.mainId }))
+        update(\.donePacks, done)
 
         // A pack takes the plan day's place, with its own list. Today's swaps stand in the list's slots; everything
         // below then works on the swapped-in exercises.
@@ -304,13 +319,27 @@ final class TodayModel {
         onRefresh?()
     }
 
-    /// On a split day with nothing picked: the pack under way, else the next one not finished, else the last.
-    private static func nextPack(of lists: [Pack], sessions: [WorkoutSession]) -> Pack? {
-        lists.first { pack in
-            sessions.contains { $0.packId == pack.id && $0.endedAt == nil && !$0.logs.isEmpty }
-        } ?? lists.first { pack in
-            !sessions.contains { $0.packId == pack.id && $0.endedAt != nil }
-        } ?? lists.last
+    /// The session the day has reached: a list under way; else the first not done after the one finished last, so
+    /// one passed over isn't offered again straight away; else the first not done. Nil once all are done.
+    private static func nextSession(of packs: [Pack], sessions: [WorkoutSession]) -> Pack? {
+        func id(_ session: WorkoutSession) -> String { session.packId ?? Pack.mainId }
+        if let underWay = packs.first(where: { pack in
+            pack.kind == .strength && sessions.contains { id($0) == pack.id && $0.endedAt == nil && !$0.logs.isEmpty }
+        }) { return underWay }
+        let finished = sessions.filter { session in session.endedAt != nil && packs.contains { $0.id == id(session) } }
+        let done = Set(finished.map(id))
+        if let last = finished.max(by: { ($0.endedAt ?? $0.date) < ($1.endedAt ?? $1.date) }),
+           let index = packs.firstIndex(where: { $0.id == id(last) }),
+           let after = packs.dropFirst(index + 1).first(where: { !done.contains($0.id) }) {
+            return after
+        }
+        return packs.first { !done.contains($0.id) }
+    }
+
+    /// The small pack whose exercises are loaded on a split day when no list is on show: the next one to do, else
+    /// the last.
+    private static func nextList(of lists: [Pack], sessions: [WorkoutSession]) -> Pack? {
+        nextSession(of: lists, sessions: sessions) ?? lists.last
     }
 
     private func update<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<TodayModel, Value>, _ value: Value) {

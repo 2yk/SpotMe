@@ -210,10 +210,9 @@ private struct StartButton: View {
     @Environment(WatchLauncher.self) private var launcher
 
     var body: some View {
-        // On a split day the watch starts the next pack, whichever one this screen shows.
+        // On a split day the watch starts the next session, whichever one this screen shows.
         let elsewhere = today.isSplit && today.listPack?.name != today.nextPackName
-        if today.isSplit ? today.nextPackName != nil && !today.progress.finished
-            : !today.queue.isComplete && !today.isFinished {
+        if today.isSplit ? today.nextPackName != nil : !today.queue.isComplete && !today.isFinished {
             let next = today.queue.upNext.first
             let running = !elsewhere && today.session != nil && today.queue.doneCount > 0
             Button { launcher.start() } label: {

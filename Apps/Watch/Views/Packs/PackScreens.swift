@@ -5,10 +5,12 @@ import RepCoachCore
 /// A cardio or interval pack: ready, then running between its controls (swipe right) and Now Playing (left).
 struct PackScreen: View {
     @Environment(PackWorkoutModel.self) private var model
+    /// Back to Today's list, while the session carries on.
+    let onList: () -> Void
 
     var body: some View {
         if model.isRunning {
-            PackPager().navigationBarBackButtonHidden(true)
+            PackPager(onList: onList).navigationBarBackButtonHidden(true)
         } else if let pack = model.pack {
             PackReadyView(pack: pack)
         }
@@ -25,14 +27,11 @@ private struct PackReadyView: View {
             VStack(alignment: .leading, spacing: pt(5)) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(pack.name).role(.titleXL).lineLimit(2).minimumScaleFactor(0.8)
-                    Text(pack.kind == .cardio ? goal : pack.summary).role(.detail, Theme.text2)
+                    Text(pack.kind == .cardio ? pack.goalText : pack.summary).role(.detail, Theme.text2)
                 }
                 .padding(.horizontal, pt(4))
                 if model.activity?.isRun == true {
-                    HStack(spacing: pt(4)) {
-                        place("Outdoor", .outdoorRun)
-                        place("Indoor", .indoorRun)
-                    }
+                    RunPlacePicker(selection: model.activity) { model.activity = $0 }
                 }
                 Button("Start") { model.start() }
                     .buttonStyle(PrimaryButtonStyle())
@@ -43,15 +42,7 @@ private struct PackReadyView: View {
                         .padding(.horizontal, pt(4))
                 }
                 if let moves = pack.intervals?.moves {
-                    ForEach(moves) { move in
-                        HStack(spacing: pt(6)) {
-                            Text(move.name).role(.row).lineLimit(2)
-                            Spacer(minLength: 0)
-                            Text(move.amount).role(.detail, Theme.text2)
-                        }
-                        .padding(EdgeInsets(top: pt(6), leading: pt(10), bottom: pt(6), trailing: pt(10)))
-                        .surface()
-                    }
+                    ForEach(moves) { MoveRow(move: $0) }
                 }
             }
             .padding(.horizontal, Metrics.side)
@@ -59,16 +50,33 @@ private struct PackReadyView: View {
         }
     }
 
-    private var goal: String {
-        if let km = pack.goalKm { return "Goal \(Format.weight(km)) km" }
-        if let minutes = pack.goalMinutes { return "Goal \(minutes) min" }
+}
+
+extension Pack {
+    /// A cardio session's target: "Goal 5 km".
+    var goalText: String {
+        if let km = goalKm { return "Goal \(Format.weight(km)) km" }
+        if let minutes = goalMinutes { return "Goal \(minutes) min" }
         return "No goal"
+    }
+}
+
+/// Outdoor or Indoor, for a run about to start.
+struct RunPlacePicker: View {
+    let selection: CardioActivity?
+    let choose: (CardioActivity) -> Void
+
+    var body: some View {
+        HStack(spacing: pt(4)) {
+            place("Outdoor", .outdoorRun)
+            place("Indoor", .indoorRun)
+        }
     }
 
     private func place(_ title: String, _ activity: CardioActivity) -> some View {
-        let selected = model.activity == activity
+        let selected = selection == activity
         return Button {
-            model.activity = activity
+            choose(activity)
         } label: {
             Text(title)
                 .role(.row.weight(.bold).size(13), selected ? .black : .white)
@@ -80,17 +88,35 @@ private struct PackReadyView: View {
     }
 }
 
+/// One move of a circuit and how much of it.
+struct MoveRow: View {
+    let move: IntervalWorkout.Move
+
+    var body: some View {
+        HStack(spacing: pt(6)) {
+            Text(move.name).role(.row).lineLimit(2)
+            Spacer(minLength: 0)
+            Text(move.amount).role(.detail, Theme.text2)
+        }
+        .padding(EdgeInsets(top: pt(6), leading: pt(10), bottom: pt(6), trailing: pt(10)))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .surface()
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct PackPager: View {
     enum Page: Hashable {
         case controls, workout, nowPlaying
     }
 
     @Environment(PackWorkoutModel.self) private var model
+    let onList: () -> Void
     @State private var page = Page.workout
 
     var body: some View {
         TabView(selection: $page) {
-            PackControls(onResume: { withAnimation(.snappy) { page = .workout } })
+            PackControls(onResume: { withAnimation(.snappy) { page = .workout } }, onList: onList)
                 .tag(Page.controls)
             Group {
                 if model.pack?.kind == .intervals { IntervalsLiveView() } else { CardioLiveView() }
@@ -108,11 +134,12 @@ private struct PackPager: View {
     }
 }
 
-/// Pause or Resume, and End, which asks: Finish, Discard or Keep going.
+/// Pause or Resume, End, which asks: Finish, Discard or Keep going, and the day's List.
 private struct PackControls: View {
     @Environment(PackWorkoutModel.self) private var model
     @Environment(HealthWorkout.self) private var health
     let onResume: () -> Void
+    let onList: () -> Void
     @State private var ending = false
 
     var body: some View {
@@ -138,6 +165,7 @@ private struct PackControls: View {
                 }
                 ControlButton(title: "End", symbol: "xmark", tint: Theme.red) { ending = true }
             }
+            ControlButton(title: "List", symbol: "list.bullet", tint: nil, action: onList)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Metrics.side)

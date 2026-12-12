@@ -69,6 +69,23 @@ extension ScreenScript {
             if let circuit { startIntervals(circuit, phase: .work, left: 18) }
         case "pack-run", "pack-controls":
             if let run { startRun(run) }
+        case "pack-list":
+            // Today while the run records, as the controls' List leaves it.
+            if let run {
+                startRun(run)
+                path.wrappedValue = []
+            }
+        case "sessions-circuit":
+            if let circuit { today.selectPack(circuit.id) }
+        case "sessions-done":
+            // Every session of the day finished, each its own workout.
+            for pack in today.packs {
+                let session = pack.kind == .strength
+                    ? try? today.recorder.startSession(for: today.dayKey, on: .now, isDeload: false, pack: pack)
+                    : try? today.recorder.startActivity(pack, dayKey: today.dayKey)
+                if let session { try? today.recorder.finish(session) }
+            }
+            today.selectPack(nil)
         case "pack-cycle":
             startRun(quick(.indoorCycle), distance: nil)
         case "pack-stairs":

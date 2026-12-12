@@ -196,7 +196,8 @@ final class PackWorkoutModel {
                                  averageHeartRate: average, energy: energy)
         let initial = today.lastEffort() ?? 5
         clear()
-        today.refresh()
+        // The day's next session takes Today's place.
+        today.selectPack(nil)
         effortPrompt = WorkoutModel.EffortPrompt(initial: initial)
     }
 
@@ -243,21 +244,21 @@ final class PackWorkoutModel {
 
     /// The system relaunched the app with a workout running. A cardio session carries on, a strength list comes
     /// back on Today, and an interval session, which can't find its place again, is finished and saved. The gym
-    /// workout is `WorkoutModel`'s.
-    func restore() {
-        guard pack == nil, health.isActive, let recorded = health.recovered else { return }
+    /// workout is `WorkoutModel`'s. True when a cardio session is running again.
+    func restore() -> Bool {
+        guard pack == nil, health.isActive, let recorded = health.recovered else { return false }
         health.recovered = nil
-        guard recorded != .traditionalStrengthTraining else { return }
+        guard recorded != .traditionalStrengthTraining else { return false }
         let unfinished = (try? today.context.fetch(FetchDescriptor<WorkoutSession>(
             predicate: #Predicate { $0.endedAt == nil && $0.packKind != nil },
             sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
         let list = recorded == .functionalStrengthTraining
         guard let found = unfinished.first(where: {
             ($0.kind == .strength) == list && today.calendar.isDateInToday($0.date)
-        }) else { return }
+        }) else { return false }
         if list {
             today.selectPack(found.packId)
-            return
+            return false
         }
         session = found
         pack = found.intervalPack ?? Pack(id: found.packId ?? "", name: found.packName ?? "Cardio", kind: .cardio,
@@ -269,9 +270,10 @@ final class PackWorkoutModel {
         pausedAt = health.state == .paused ? .now : nil
         if pack?.kind == .intervals {
             Task { await finish() }
-        } else {
-            watchGoal()
+            return false
         }
+        watchGoal()
+        return true
     }
 
     // MARK: Internals
