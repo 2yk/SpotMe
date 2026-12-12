@@ -21,14 +21,21 @@ public struct PlanEdits: Codable, Hashable, Sendable {
     /// "saturday" and put Legs B on Friday, so edits saved before it (no value here: version 11) are moved to the
     /// new keys by `PlanKeyMigration`. New edits are made on the current keys.
     public var planKeys: Int
+    /// The user's own packs (cardio, intervals, their own strength lists), by id.
+    public var packs: [String: Pack]
+    /// By dayKey: the day's pack ids in order, for the days whose packs the user changed.
+    public var dayPacks: [String: [String]]
 
     /// The plan version whose workout keys new edits use.
     public static let currentPlanKeys = 12
 
-    public init(days: [String: [String]] = [:], custom: [String: PlanItem] = [:], schedule: [Int: String] = [:]) {
+    public init(days: [String: [String]] = [:], custom: [String: PlanItem] = [:], schedule: [Int: String] = [:],
+                packs: [String: Pack] = [:], dayPacks: [String: [String]] = [:]) {
         self.days = days
         self.custom = custom
         self.schedule = schedule
+        self.packs = packs
+        self.dayPacks = dayPacks
         planKeys = Self.currentPlanKeys
     }
 
@@ -40,9 +47,13 @@ public struct PlanEdits: Codable, Hashable, Sendable {
         custom = try container.decodeIfPresent([String: PlanItem].self, forKey: .custom) ?? [:]
         schedule = try container.decodeIfPresent([Int: String].self, forKey: .schedule) ?? [:]
         planKeys = try container.decodeIfPresent(Int.self, forKey: .planKeys) ?? 11
+        packs = try container.decodeIfPresent([String: Pack].self, forKey: .packs) ?? [:]
+        dayPacks = try container.decodeIfPresent([String: [String]].self, forKey: .dayPacks) ?? [:]
     }
 
-    public var isEmpty: Bool { days.isEmpty && custom.isEmpty && schedule.isEmpty }
+    public var isEmpty: Bool {
+        days.isEmpty && custom.isEmpty && schedule.isEmpty && packs.isEmpty && dayPacks.isEmpty
+    }
 
     /// `plan` as the user has it: the days' lists changed (an exercise from another day comes with that day's
     /// prescription; ids that no longer exist are left out) and the workouts on their weekdays.

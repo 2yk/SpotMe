@@ -12,22 +12,44 @@ public struct WorkoutRecorder {
     }
 
     /// The session for `dayKey` started on the same calendar day as `date`, if any.
-    public func session(for dayKey: String, on date: Date = .now) throws -> WorkoutSession? {
+    /// - Parameter pack: a strength pack of the user's; nil for the day's gym workout.
+    public func session(for dayKey: String, on date: Date = .now, pack: String? = nil) throws -> WorkoutSession? {
+        try sessions(for: dayKey, on: date).first { $0.packId == pack }
+    }
+
+    /// Every session of `dayKey` started on `date`'s calendar day, oldest first: the gym workout and packs.
+    public func sessions(for dayKey: String, on date: Date = .now) throws -> [WorkoutSession] {
         let start = calendar.startOfDay(for: date)
-        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return nil }
+        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return [] }
         let key = dayKey
-        var descriptor = FetchDescriptor<WorkoutSession>(
+        return try context.fetch(FetchDescriptor<WorkoutSession>(
             predicate: #Predicate { $0.dayKey == key && $0.date >= start && $0.date < end },
             sortBy: [SortDescriptor(\.date)]
-        )
-        descriptor.fetchLimit = 1
-        return try context.fetch(descriptor).first
+        ))
+    }
+
+    /// Ids of the packs with a finished session today (`Pack.mainId` for the gym workout).
+    public func donePackIds(for dayKey: String, on date: Date = .now) throws -> Set<String> {
+        Set(try sessions(for: dayKey, on: date).filter { $0.endedAt != nil }.map { $0.packId ?? Pack.mainId })
     }
 
     /// Today's session for `dayKey`, started now if there isn't one yet.
-    public func startSession(for dayKey: String, on date: Date = .now, isDeload: Bool) throws -> WorkoutSession {
-        if let existing = try session(for: dayKey, on: date) { return existing }
+    /// - Parameter pack: a strength pack of the user's; nil for the day's gym workout.
+    public func startSession(for dayKey: String, on date: Date = .now, isDeload: Bool,
+                             pack: Pack? = nil) throws -> WorkoutSession {
+        let packId = pack.flatMap { $0.isMain ? nil : $0.id }
+        if let existing = try session(for: dayKey, on: date, pack: packId) { return existing }
         let session = WorkoutSession(date: date, dayKey: dayKey, isDeload: isDeload)
+        if let pack { session.assign(pack) }
+        context.insert(session)
+        try context.save()
+        return session
+    }
+
+    /// A session of a cardio or interval pack. Every start is its own: two runs in a day are two sessions.
+    public func startActivity(_ pack: Pack, dayKey: String, on date: Date = .now) throws -> WorkoutSession {
+        let session = WorkoutSession(date: date, dayKey: dayKey)
+        session.assign(pack)
         context.insert(session)
         try context.save()
         return session

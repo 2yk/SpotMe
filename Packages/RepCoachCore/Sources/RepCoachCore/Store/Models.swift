@@ -27,6 +27,24 @@ public final class WorkoutSession {
     /// Finish another. Discard deletes them all from Health. (`healthKitWorkoutId` is the latest.)
     public var savedWorkoutIdList: String?
 
+    // A session of a pack other than the day's gym workout. All nil on a gym session.
+
+    /// The pack's id ("run", "pack-…"); nil: the day's gym workout.
+    public var packId: String?
+    /// `Pack.Kind`'s raw value.
+    public var packKind: String?
+    /// The pack's name when it was done, so History can name it after it is renamed or deleted.
+    public var packName: String?
+    /// Cardio: `CardioActivity`'s raw value. Intervals: "hiit" or "core".
+    public var activity: String?
+    public var distanceMeters: Double?
+    /// Floors climbed.
+    public var floors: Int?
+    /// Intervals: rounds with every move done.
+    public var roundsDone: Int?
+    /// Intervals: the pack as it was done, JSON.
+    public var packData: Data?
+
     @Relationship(deleteRule: .cascade, inverse: \ExerciseLog.session)
     public var logs: [ExerciseLog] = []
 
@@ -175,6 +193,30 @@ public enum ItemStatus: Hashable, Sendable {
 }
 
 extension WorkoutSession {
+    /// The day's gym workout, as every session was before packs.
+    public var isMain: Bool { packId == nil }
+
+    public var kind: Pack.Kind { packKind.flatMap(Pack.Kind.init(rawValue:)) ?? .strength }
+
+    public var cardioActivity: CardioActivity? {
+        kind == .cardio ? activity.flatMap(CardioActivity.init(rawValue:)) : nil
+    }
+
+    /// The interval pack as this session did it.
+    public var intervalPack: Pack? {
+        packData.flatMap { try? JSONDecoder().decode(Pack.self, from: $0) }
+    }
+
+    /// Stamps the session with the pack it is a session of. The gym workout leaves it as it is.
+    public func assign(_ pack: Pack) {
+        guard !pack.isMain else { return }
+        packId = pack.id
+        packKind = pack.kind.rawValue
+        packName = pack.name
+        activity = pack.sessionActivity
+        packData = pack.kind == .intervals ? try? JSONEncoder().encode(pack) : nil
+    }
+
     /// The Health workouts SpotMe saved for this session, oldest first.
     public var savedWorkoutIds: [UUID] {
         var ids = (savedWorkoutIdList ?? "").split(separator: ",").compactMap { UUID(uuidString: String($0)) }

@@ -33,6 +33,18 @@ public enum Format {
         low == high ? "\(low)" : "\(low)–\(high)"
     }
 
+    /// "5.20 km"
+    public static func distance(_ meters: Double) -> String {
+        String(format: "%.2f km", meters / 1000)
+    }
+
+    /// Minutes per kilometre, "6:02". nil until there is enough distance to mean anything.
+    public static func pace(seconds: TimeInterval, meters: Double) -> String? {
+        guard meters >= 50, seconds > 0 else { return nil }
+        let perKm = Int((seconds / (meters / 1000)).rounded())
+        return perKm < 3600 ? clock(perKm) : nil
+    }
+
     /// "2:30"
     public static func clock(_ seconds: Int) -> String {
         let s = max(0, seconds)

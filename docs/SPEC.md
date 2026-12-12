@@ -8,7 +8,7 @@ Not an App Store product. No accounts, no analytics, no third-party dependencies
 
 - Trains early morning in a commercial gym in India. Phone stays in the bag; **the watch is the only screen during a session.**
 - Apple Watch + iPhone, paid Apple Developer account.
-- Runs are handled by Nike Run Club and don't appear in this app. `plan.json` still lists them (as checklist items in "Run · NRC …" groups); the apps leave them out.
+- **Every workout is recorded in SpotMe**, runs and cardio included (owner, 12 Dec 2026; Nike Run Club is no longer used). `plan.json` lists the planned runs as checklist items in "Run · NRC …" groups; the apps show each as that day's run pack (see Packs).
 - Units: kg only.
 - Back injury history: the plan is spine-safe. **Swap** offers the exercise database's alternatives (`design/exercise-db/`, shipped as `exercises.json`), leaves out any rated 3 ("avoid") for one of the user's injury areas (`TrainingSettings.injuryAreas`, the lower back for now) and flags a 2 "Take care".
 
@@ -31,6 +31,28 @@ Not an App Store product. No accounts, no analytics, no third-party dependencies
 - One exercise per slot: Wednesday's chest slot is **Machine Chest Press** (`machine-chest-press`, the database's id), not "Machine Chest Press (or Flat Bench)". Everything stored under the old id counts as Machine Chest Press: on first launch of watch build 9 (and of the matching phone build) `IdMigration` renames the id in exercise logs, per-exercise settings, plan edits and the day's put-off and ramp-up marks (idempotent; the count is logged once, "Renamed exercise ids: 12 sets in 4 logs"). A session that arrives from a device that still has the old id is stored under the new one (`ExerciseIdRenames`). To use a different exercise for a day, use Swap.
 - `perSide: true` means the logged reps are per side; show "/side" next to the number.
 - `supersetGroup`: items sharing a group alternate A1 → B1 → rest → A2 → B2 …
+
+## Packs: several workouts in a day
+
+A day is a list of **packs**, done one at a time: a run, then the gym workout, then a HIIT circuit. **Each pack is its own workout**, saved to Health on its own.
+
+| Pack kind | What it is | Health activity |
+| --- | --- | --- |
+| Strength | A list of exercises logged set by set, with the whole workout flow below: the day's gym workout, or the user's own list (calisthenics) | Traditional strength (gym), functional strength (own lists) |
+| Cardio | Outdoor Run, Indoor Run, Indoor Cycle, Elliptical or Stair Master, with an optional goal in minutes or km | Running (outdoor/indoor), cycling (indoor), elliptical, stair climbing |
+| Intervals | A HIIT or Core circuit: moves (timed, or a rep count), rest between moves, rounds, rest between rounds | HIIT, core training |
+
+- **The plan's packs.** A day's "Run · NRC …" item in `plan.json` is an outdoor run pack ahead of the gym workout, its goal read from the item ("30 min"), its note kept. Everything else on the day is the gym pack. `plan.json` is unchanged.
+- **The user's packs** (iPhone → Plan): create, edit and delete cardio, interval and strength packs; put a pack on any days, take it off, and reorder a day's packs. The gym pack can't be taken off a day; its exercises are edited as before. A day's packs belong to the workout's `key`, so Rearrange days moves them with it. "Reset everything to the plan" puts each day back to its own packs and keeps the user's packs.
+- Two starter packs can be copied in the pack editor (Core Circuit, HIIT 30/30), built from moves rated 0 or 1 for the lower back. They are on no day until the user puts them there.
+- **Unplanned:** the watch's **Other workout** starts any cardio activity or any pack without adding it to the day.
+- A pack is **done** for the day once a session of it was finished. The gym workout's own Finished state is unchanged and is about the gym pack alone.
+- **Cardio on the watch:** a ready screen (the goal, the plan's note; runs can be switched Outdoor/Indoor for this session), then time, heart rate and kcal, plus distance and pace for runs and floors for Stair Master. An outdoor run saves its GPS route to Health (the watch asks for location once; without it the run is still recorded). A haptic when the goal is reached; the workout carries on. Controls (swipe right): Pause/Resume and End (Finish or Discard). Finish asks the effort, then shows the summary.
+- **Intervals on the watch:** a ready screen (moves, rounds, about how long), then 5 s to get ready, then each move with its countdown or rep count and a Done button, rests between, the next move named during a rest. Haptics at every change and at 3, 2, 1. Skip and Pause; it ends by itself after the last move, then effort and summary. Ending early keeps the rounds completed.
+- **Progression:** interval sessions log no sets, so they never touch an exercise's history, targets, charts or the weekly set count. Strength packs do: a pull-up is a pull-up wherever it was done.
+- **History** lists every pack session ("Outdoor Run · Wed 7 Oct · 31 min · 5.20 km · 6:02 /km"). The CSV gets one row per cardio or interval session and a Distance (km) column.
+- Deload weeks change the gym workout and strength packs as before; cardio and intervals are unaffected.
+- The phone's Start workout and the complication start the gym workout.
 
 ## Progression rules (implemented in `ProgressionEngine`, already tested)
 
@@ -154,6 +176,7 @@ The look: one accent. Volt is what to tap and the value the Crown moves; ice mea
 ## Data and sync
 
 - SwiftData on both devices.
+- Pack sessions add to `WorkoutSession` (all optional; a session with none of them is a gym workout, as every session before): packId, packKind (`strength`, `cardio`, `intervals`), packName, activity (the cardio activity, or `hiit`/`core`), distanceMeters, floors, roundsDone, packData (the interval pack as it was done). Added by SwiftData's lightweight migration. The user's packs and each day's pack list are part of `PlanEdits`.
 - Models: `WorkoutSession` (id UUID, date, weekday key, isDeload, healthKitWorkoutId? (the latest Health workout), endedAt?, effort? 1–10, activeSeconds?, energyKcal?, averageHeartRate? (over every Finish of the session), savedWorkoutIdList? (every Health workout saved for it, for Discard)), `ExerciseLog` (session, exerciseId, order, completedAt?, skipped, slotExerciseId? (the plan's exercise a swapped-in one stands in for)), `SetLog` (log, index, weight, reps, seconds?, timestamp, isRampUp), `ExerciseSettings` (exerciseId, overrides for name/increment/rep range/sets/rest/startWeight), `BodyMeasurement` (id, date, and ten optional points: weight in kg, neck, shoulders, chest, arm, forearm, waist, hips, thigh, calf in inches; iPhone only; build 11 made arm and waist optional and added the eight others, which SwiftData migrates by itself, tested against the build 8 store; the phone logs once how many rows it kept), `PlanEditsRecord` (the user's `PlanEdits`: each changed day's exercise order, the exercises they created, with ids starting "custom-", and the weekday schedule of the rearranged days; edits saved before the schedule existed decode with none).
 - `SetLog.index` is the order performed in the exercise, ramp-up sets included. `ExerciseLog.orderedSets` is every set (the CSV); anything that counts sets (`status`, `orderedCountedSets`, `HistoryStore`, `WorkoutSession.countedSetCount`) leaves ramp-up sets out. Both new fields are lightweight additions to the store: older stores open with no ramp-ups and no effort.
 - The fields added in watch build 9 (`slotExerciseId`, time, energy, average heart rate, saved workouts) are lightweight additions to the store (optional attributes): older stores open with none of them (tested against a build 8 store on disk). `SessionPayload` carries them (`slotExerciseId` per log; time, energy and average heart rate per session) and decodes older payloads without.
@@ -167,7 +190,8 @@ The look: one accent. Volt is what to tap and the value the Crown moves; ice mea
 
 ## Out of scope
 
-- Running (NRC does it), social features, the App Store, iCloud accounts, pounds.
+- Social features, the App Store, iCloud accounts, pounds.
+- GymKit (pairing with gym cardio machines) and cycling sensors: indoor cycle, elliptical and Stair Master record what the watch itself measures.
 
 ## Acceptance checks (run on a real watch before calling it done)
 

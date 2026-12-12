@@ -56,6 +56,15 @@ public struct SessionPayload: Codable, Equatable, Sendable {
     public var activeSeconds: Double?
     public var energyKcal: Double?
     public var averageHeartRate: Double?
+    /// The pack the session is of; all nil for the gym workout (and in payloads sent before packs).
+    public var packId: String?
+    public var packKind: String?
+    public var packName: String?
+    public var activity: String?
+    public var distanceMeters: Double?
+    public var floors: Int?
+    public var roundsDone: Int?
+    public var packData: Data?
     public var logs: [Log]
 
     /// A snapshot of `session` and everything logged in it.
@@ -70,6 +79,14 @@ public struct SessionPayload: Codable, Equatable, Sendable {
         activeSeconds = session.activeSeconds
         energyKcal = session.energyKcal
         averageHeartRate = session.averageHeartRate
+        packId = session.packId
+        packKind = session.packKind
+        packName = session.packName
+        activity = session.activity
+        distanceMeters = session.distanceMeters
+        floors = session.floors
+        roundsDone = session.roundsDone
+        packData = session.packData
         logs = session.logs.sorted { $0.order < $1.order }.map { log in
             Log(exerciseId: log.exerciseId, order: log.order, completedAt: log.completedAt, skipped: log.skipped,
                 slotExerciseId: log.slotExerciseId,
@@ -131,6 +148,14 @@ public struct SessionPayload: Codable, Equatable, Sendable {
         session.activeSeconds = activeSeconds
         session.energyKcal = energyKcal
         session.averageHeartRate = averageHeartRate
+        session.packId = packId
+        session.packKind = packKind
+        session.packName = packName
+        session.activity = activity
+        session.distanceMeters = distanceMeters
+        session.floors = floors
+        session.roundsDone = roundsDone
+        session.packData = packData
 
         for entry in logs {
             insert(entry, order: entry.order, into: session, context: context)

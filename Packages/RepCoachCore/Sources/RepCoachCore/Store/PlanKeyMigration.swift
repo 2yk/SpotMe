@@ -85,7 +85,8 @@ public enum PlanKeyMigration {
     /// Gives `session` the key of the workout it was done in. Returns whether it moved.
     @discardableResult
     public static func relocate(_ session: WorkoutSession, plan: Plan) -> Bool {
-        guard let move = moves.first(where: { $0.from == session.dayKey }),
+        // A pack's session is kept under the day it was done on, whatever its exercises are.
+        guard session.isMain, let move = moves.first(where: { $0.from == session.dayKey }),
               belongs(loggedIds(session), from: move.from, to: move.to, plan: plan) else { return false }
         session.dayKey = move.to
         return true
@@ -106,7 +107,7 @@ public enum PlanKeyMigration {
     /// Plan 11's Sunday as History names it: its sessions keep the key "sunday", which is Full Rest now.
     /// nil for any other session.
     public static func retiredHeadline(of session: WorkoutSession, in plan: Plan) -> String? {
-        guard session.dayKey == "sunday", !session.logs.isEmpty,
+        guard session.isMain, session.dayKey == "sunday", !session.logs.isEmpty,
               let sunday = plan.days.first(where: { $0.key == "sunday" }),
               loggedIds(session).isDisjoint(with: sunday.items.map(\.exerciseId)) else { return nil }
         return "Long Run + Mobility + Core B"

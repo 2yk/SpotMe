@@ -17,11 +17,11 @@ final class SetsCSVTests: StoreTestCase {
                                names: ["incline-db-press": "Incline DB Press", "weighted-plank": "Plank, weighted"],
                                calendar: calendar)
         XCTAssertEqual(csv, """
-            Date,Time,Day,Exercise,Exercise ID,Set,Weight (kg),Reps,Seconds,Deload,Skipped,Session,Ramp-up,Effort
-            2026-09-07,06:00,Monday,weighted-pull-ups,weighted-pull-ups,1,15,5,,yes,,\(monday.id.uuidString),,
-            2026-09-07,07:00,Monday,"Plank, weighted",weighted-plank,1,10,,42,yes,yes,\(monday.id.uuidString),,
-            2026-09-09,06:00,Wednesday,Incline DB Press,incline-db-press,1,22.5,8,,,,\(wednesday.id.uuidString),,
-            2026-09-09,06:00,Wednesday,Incline DB Press,incline-db-press,2,22.5,7,,,,\(wednesday.id.uuidString),,
+            Date,Time,Day,Exercise,Exercise ID,Set,Weight (kg),Reps,Seconds,Deload,Skipped,Session,Ramp-up,Effort,Distance (km)
+            2026-09-07,06:00,Monday,weighted-pull-ups,weighted-pull-ups,1,15,5,,yes,,\(monday.id.uuidString),,,
+            2026-09-07,07:00,Monday,"Plank, weighted",weighted-plank,1,10,,42,yes,yes,\(monday.id.uuidString),,,
+            2026-09-09,06:00,Wednesday,Incline DB Press,incline-db-press,1,22.5,8,,,,\(wednesday.id.uuidString),,,
+            2026-09-09,06:00,Wednesday,Incline DB Press,incline-db-press,2,22.5,7,,,,\(wednesday.id.uuidString),,,
 
             """)
     }
@@ -44,12 +44,12 @@ final class SetsCSVTests: StoreTestCase {
                                calendar: calendar)
         let id = wednesday.id.uuidString
         XCTAssertEqual(csv, """
-            Date,Time,Day,Exercise,Exercise ID,Set,Weight (kg),Reps,Seconds,Deload,Skipped,Session,Ramp-up,Effort
-            2026-09-09,06:00,Wednesday,Incline DB Press,incline-db-press,1,10,8,,,,\(id),yes,7
-            2026-09-09,06:00,Wednesday,Incline DB Press,incline-db-press,2,15,4,,,,\(id),yes,7
-            2026-09-09,06:00,Wednesday,Incline DB Press,incline-db-press,3,22.5,8,,,,\(id),,7
-            2026-09-09,07:00,Wednesday,Incline DB Curl,incline-db-curl,1,10,12,,,,\(id),,7
-            2026-09-11,06:00,Friday,Incline DB Curl,incline-db-curl,1,10,12,,,,\(friday.id.uuidString),,
+            Date,Time,Day,Exercise,Exercise ID,Set,Weight (kg),Reps,Seconds,Deload,Skipped,Session,Ramp-up,Effort,Distance (km)
+            2026-09-09,06:00,Wednesday,Incline DB Press,incline-db-press,1,10,8,,,,\(id),yes,7,
+            2026-09-09,06:00,Wednesday,Incline DB Press,incline-db-press,2,15,4,,,,\(id),yes,7,
+            2026-09-09,06:00,Wednesday,Incline DB Press,incline-db-press,3,22.5,8,,,,\(id),,7,
+            2026-09-09,07:00,Wednesday,Incline DB Curl,incline-db-curl,1,10,12,,,,\(id),,7,
+            2026-09-11,06:00,Friday,Incline DB Curl,incline-db-curl,1,10,12,,,,\(friday.id.uuidString),,,
 
             """)
     }
