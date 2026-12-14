@@ -125,6 +125,27 @@ final class PackFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start workout"].exists, "The run isn't up to be started")
     }
 
+    /// The interval run says what to do: a warm up, then each 400 m with a walk after it.
+    func testTheIntervalRunCuesEachRep() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "YES", "-day", "tuesday", "-fresh", "YES", "-weeks", "0"]
+        app.launch()
+        tap(app.buttons["Start workout"], "No Start for the run")
+        let says = { (text: String) in
+            app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", text)).firstMatch.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(says("Warm up"), "The run didn't start with its warm up")
+        keepScreenshot("W-Run-warmup")
+        tap(app.buttons["Start reps"], "The warm up can't be cut short")
+        XCTAssertTrue(says("Run 1 of 6"), "No first rep")
+        tap(app.buttons["Next"], "The rep can't be ended by hand")
+        XCTAssertTrue(says("Walk"), "No walk after the rep")
+        XCTAssertTrue(says("Next: run 2 of 6"), "The walk doesn't say what is next")
+        tap(app.buttons["Next"], "The walk can't be cut short")
+        XCTAssertTrue(says("Run 2 of 6"), "No second rep")
+        finishFromControls(app)
+    }
+
     /// Any session can be taken out of turn: finishing it puts up the one still to do.
     func testASessionTakenOutOfTurnIsFinishedOnItsOwn() {
         let app = launchSaturday()

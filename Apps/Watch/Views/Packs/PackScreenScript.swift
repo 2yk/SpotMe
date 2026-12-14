@@ -69,6 +69,18 @@ extension ScreenScript {
             if let circuit { startIntervals(circuit, phase: .work, left: 18) }
         case "pack-run", "pack-controls":
             if let run { startRun(run) }
+        case "run-warmup", "run-rep", "run-walk", "run-done":
+            // `-day tuesday`: the interval run in its warm up, third rep, a walk, or with every part over.
+            if let run {
+                startRun(run, seconds: 1030, distance: 2140)
+                packs.health.pretendRunning(heartRate: 152, minutes: 17)
+                switch screen {
+                case "run-warmup": packs.debugRunPart(0, into: 140, meters: 320)
+                case "run-rep": packs.debugRunPart(5, into: 58, meters: 160)
+                case "run-walk": packs.debugRunPart(6, into: 34, meters: 40)
+                default: packs.debugRunPart(packs.runParts.count - 1, into: 300, meters: 600); packs.nextRunPart()
+                }
+            }
         case "pack-list":
             // Today while the run records, as the controls' List leaves it.
             if let run {

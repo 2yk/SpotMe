@@ -231,7 +231,15 @@
           "group": "Run · Intervals",
           "note": "10 min easy warmup · 6 × 400 m at 10.0 km/h, 90 s walk between · 5 min easy cool down.",
           "display": "6 × 400 m",
-          "kind": "checklist"
+          "kind": "checklist",
+          "runIntervals": {
+            "warmupSec": 600,
+            "reps": 6,
+            "repMeters": 400,
+            "kmh": 10.0,
+            "walkSec": 90,
+            "cooldownSec": 300
+          }
         },
         {
           "name": "Warmup",

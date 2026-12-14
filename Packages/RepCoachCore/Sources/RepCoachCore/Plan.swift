@@ -44,6 +44,8 @@ public struct PlanItem: Codable, Hashable, Identifiable, Sendable {
     public var supersetGroup: String?
     /// The logged weight is added to bodyweight (weighted pull-ups); 0 means bodyweight only.
     public var bodyweightBase: Bool?
+    /// A run done in reps: what the watch leads through.
+    public var runIntervals: RunIntervals?
 
     public var id: String { exerciseId }
 

@@ -53,7 +53,8 @@ extension Plan {
             packs[day.key] = Pack(id: Pack.runId, name: run.name, kind: .cardio,
                                   activity: run.isWalk ? .outdoorWalk : .outdoorRun,
                                   goalMinutes: Self.minutes(in: run.display),
-                                  goalKm: Self.kilometres(in: run.display), note: run.note)
+                                  goalKm: Self.kilometres(in: run.display), note: run.note,
+                                  runIntervals: run.runIntervals)
         }
         return packs
     }

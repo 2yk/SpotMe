@@ -28,10 +28,12 @@ public struct Pack: Codable, Hashable, Identifiable, Sendable {
     public var intervals: IntervalWorkout?
     /// A strength pack of the user's own (calisthenics); nil for the gym workout, whose items are the plan day's.
     public var items: [PlanItem]?
+    /// A run done in reps.
+    public var runIntervals: RunIntervals?
 
     public init(id: String, name: String, kind: Kind, activity: CardioActivity? = nil, goalMinutes: Int? = nil,
                 goalKm: Double? = nil, note: String? = nil, intervals: IntervalWorkout? = nil,
-                items: [PlanItem]? = nil) {
+                items: [PlanItem]? = nil, runIntervals: RunIntervals? = nil) {
         self.id = id
         self.name = name
         self.kind = kind
@@ -41,6 +43,7 @@ public struct Pack: Codable, Hashable, Identifiable, Sendable {
         self.note = note
         self.intervals = intervals
         self.items = items
+        self.runIntervals = runIntervals
     }
 
     public var isMain: Bool { id == Self.mainId }
@@ -54,11 +57,15 @@ public struct Pack: Codable, Hashable, Identifiable, Sendable {
         }
     }
 
-    /// "30 min", "5 km", "3 rounds · 5 moves · ~12 min", "6 exercises"; a cardio pack with no goal says what it
-    /// records.
+    /// The reps of a run, while it is still a run.
+    public var runReps: RunIntervals? { kind == .cardio && activity?.isRun == true ? runIntervals : nil }
+
+    /// "30 min", "5 km", "6 × 400 m", "3 rounds · 5 moves · ~12 min", "6 exercises"; a cardio pack with no goal
+    /// says what it records.
     public var summary: String {
         switch kind {
         case .cardio:
+            if let runReps { return runReps.title }
             if let goalKm { return "\(Format.weight(goalKm)) km" }
             if let goalMinutes { return "\(goalMinutes) min" }
             return activity?.records ?? "Cardio"

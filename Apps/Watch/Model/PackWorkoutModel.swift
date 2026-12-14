@@ -46,6 +46,12 @@ final class PackWorkoutModel {
     private(set) var countdown: Countdown?
     @ObservationIgnored private var movesDone = 0
 
+    /// A run in reps: its parts and where it has got to. A timed part runs on `countdown`.
+    private(set) var runParts: [RunPart] = []
+    private(set) var runPosition = RunPosition()
+    @ObservationIgnored private var repWatch: Task<Void, Never>?
+    private static let runKey = "runInReps"
+
     var effortPrompt: WorkoutModel.EffortPrompt?
     var summary: Summary?
     var startProblem: String?
@@ -121,6 +127,7 @@ final class PackWorkoutModel {
         movesDone = 0
         goalReached = false
         if done.kind == .intervals { begin(0) } else { watchGoal() }
+        if let reps = done.runReps { startReps(reps) }
         keepTime()
         startHealth(done)
     }
@@ -148,6 +155,7 @@ final class PackWorkoutModel {
 
     /// The step ran out, or Done on a counted move.
     func stepDone() {
+        if !runParts.isEmpty { return nextRunPart() }
         // A move done each side counts once both are.
         if step?.phase == .work, step?.side != 1 {
             movesDone += 1
@@ -230,6 +238,107 @@ final class PackWorkoutModel {
         today.refresh()
     }
 
+    // MARK: A run in reps
+
+    /// The part on now; nil once the last is over.
+    var runPart: RunPart? { runParts.indices.contains(runPosition.index) ? runParts[runPosition.index] : nil }
+
+    /// The part's time so far, without pauses.
+    func partSeconds(at date: Date = .now) -> TimeInterval { max(0, elapsed(at: date) - runPosition.startSeconds) }
+
+    /// Metres covered in the part on now.
+    var partMeters: Double {
+        guard let start = runPosition.startMeters, let now = health.distance else { return 0 }
+        return max(0, now - start)
+    }
+
+    /// On to the next part: at the end of its time or distance, or on a tap.
+    func nextRunPart() {
+        guard isRunning, runPart != nil else { return }
+        resume()
+        runPosition = RunPosition(index: runPosition.index + 1, startSeconds: elapsed(), startMeters: health.distance)
+        beginRunPart()
+    }
+
+    private func startReps(_ reps: RunIntervals) {
+        runParts = reps.parts(indoors: activity == .indoorRun)
+        runPosition = RunPosition(startMeters: health.distance)
+        beginRunPart()
+        watchReps(reps)
+    }
+
+    /// A haptic to say what starts, and the clock of a timed part.
+    private func beginRunPart() {
+        cancelAlarms()
+        countdown = nil
+        rememberRun()
+        guard let part = runPart else { return Haptics.play(.done) }
+        Haptics.play(part.kind == .run ? .work : .rest)
+        time(part)
+    }
+
+    /// Runs the clock of a timed part from where the part is.
+    private func time(_ part: RunPart) {
+        guard let seconds = part.seconds else { return }
+        let clock = Countdown(seconds: TimeInterval(seconds), from: .now.addingTimeInterval(-partSeconds()))
+        countdown = clock
+        schedule(clock)
+    }
+
+    /// Ends a rep at its distance. With no distance from the watch after half a minute, the rep is timed at the
+    /// target speed instead.
+    private func watchReps(_ reps: RunIntervals) {
+        repWatch?.cancel()
+        repWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let self, self.isRunning else { return }
+                guard !self.isPaused, let part = self.runPart, let meters = part.meters,
+                      self.countdown == nil else { continue }
+                if self.runPosition.startMeters == nil {
+                    if let now = self.health.distance {
+                        self.runPosition.startMeters = now
+                    } else if self.partSeconds() >= 30 {
+                        self.time(RunPart(kind: .run, rep: part.rep, seconds: reps.repSeconds))
+                    }
+                } else if self.partMeters >= Double(meters) {
+                    self.nextRunPart()
+                }
+            }
+        }
+    }
+
+    /// Where the run has got to, kept so that a relaunch mid-run carries on from there.
+    private struct RunMemory: Codable {
+        var session: UUID
+        var reps: RunIntervals
+        var indoors: Bool
+        var position: RunPosition
+    }
+
+    private func rememberRun() {
+        guard let session, let reps = pack?.runIntervals else { return }
+        let memory = RunMemory(session: session.id, reps: reps, indoors: activity == .indoorRun,
+                               position: runPosition)
+        UserDefaults.standard.set(try? JSONEncoder().encode(memory), forKey: Self.runKey)
+    }
+
+    private func recallRun(of found: WorkoutSession) {
+        guard let data = UserDefaults.standard.data(forKey: Self.runKey),
+              let memory = try? JSONDecoder().decode(RunMemory.self, from: data),
+              memory.session == found.id else { return }
+        pack?.runIntervals = memory.reps
+        runParts = memory.reps.parts(indoors: memory.indoors)
+        runPosition = memory.position
+        if let part = runPart { time(part) }
+        // Picked up paused: the part's clock waits too.
+        if isPaused {
+            cancelAlarms()
+            countdown?.pause()
+        }
+        watchReps(memory.reps)
+    }
+
     // MARK: Effort and summary
 
     func saveEffort(_ effort: Int) {
@@ -283,6 +392,7 @@ final class PackWorkoutModel {
             Task { await finish() }
             return false
         }
+        recallRun(of: found)
         watchGoal()
         keepTime()
         return true
@@ -403,6 +513,8 @@ final class PackWorkoutModel {
         cancelAlarms()
         goalWatch?.cancel()
         goalWatch = nil
+        repWatch?.cancel()
+        repWatch = nil
     }
 
     private func clear() {
@@ -412,11 +524,24 @@ final class PackWorkoutModel {
         countdown = nil
         steps = []
         stepIndex = 0
+        runParts = []
+        runPosition = RunPosition()
         startedAt = nil
         pausedAt = nil
+        UserDefaults.standard.removeObject(forKey: Self.runKey)
     }
 
     #if DEBUG
+    /// Screenshots: part `index` of a run in reps, `into` seconds and `meters` along.
+    func debugRunPart(_ index: Int, into: TimeInterval, meters: Double) {
+        guard isRunning, runParts.indices.contains(index) else { return }
+        cancelAlarms()
+        countdown = nil
+        runPosition = RunPosition(index: index, startSeconds: elapsed() - into,
+                                  startMeters: (health.distance ?? 0) - meters)
+        time(runParts[index])
+    }
+
     /// Screenshots: the running screen as it looks `seconds` in, on step `step` of the intervals with `left` of it
     /// to go.
     func debugRun(seconds: TimeInterval, step: Int? = nil, left: TimeInterval? = nil) {

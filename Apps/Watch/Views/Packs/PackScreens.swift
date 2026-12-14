@@ -55,6 +55,7 @@ private struct PackReadyView: View {
 extension Pack {
     /// A cardio session's target: "Goal 5 km".
     var goalText: String {
+        if let runReps { return runReps.title }
         if let km = goalKm { return "Goal \(Format.weight(km)) km" }
         if let minutes = goalMinutes { return "Goal \(minutes) min" }
         return "No goal"
@@ -119,7 +120,13 @@ private struct PackPager: View {
             PackControls(onResume: { withAnimation(.snappy) { page = .workout } }, onList: onList)
                 .tag(Page.controls)
             Group {
-                if model.pack?.kind == .intervals { IntervalsLiveView() } else { CardioLiveView() }
+                if model.pack?.kind == .intervals {
+                    IntervalsLiveView()
+                } else if model.runParts.isEmpty {
+                    CardioLiveView()
+                } else {
+                    RunRepsLiveView()
+                }
             }
             .tag(Page.workout)
             NowPlayingView()
@@ -413,6 +420,132 @@ private struct IntervalsLiveView: View {
         // Before a counted move the amount is what's coming; during a timed one the clock already says it.
         let next = step.phase == .work || step.move.amount.isEmpty ? "" : " · \(step.move.amount)"
         return round + move + next
+    }
+}
+
+/// A run in reps: what to do now, how much of it is left and what comes next. The line round the edge runs down
+/// with the time or the distance.
+private struct RunRepsLiveView: View {
+    @Environment(PackWorkoutModel.self) private var model
+    @Environment(HealthWorkout.self) private var health
+    @Environment(\.dimmed) private var dimmed
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            ZStack {
+                edge
+                content(at: context.date)
+            }
+        }
+        .barTitle(model.pack?.name ?? "", tint, edge: true)
+    }
+
+    private var tint: Color {
+        if model.isPaused { return Theme.amber }
+        return switch model.runPart?.kind {
+        case .run: Theme.volt
+        case .warmUp, .walk, .coolDown: Theme.ice
+        case nil: Theme.mint
+        }
+    }
+
+    @ViewBuilder private var edge: some View {
+        if let countdown = model.countdown {
+            EdgeCountdown(countdown: countdown, tint: tint)
+        } else if let meters = model.runPart?.meters {
+            EdgeTimer(left: max(0, 1 - model.partMeters / Double(meters)), tint: tint,
+                      state: dimmed ? .alwaysOn : model.isPaused ? .paused : .normal)
+        }
+    }
+
+    private func content(at date: Date) -> some View {
+        VStack(spacing: pt(1)) {
+            Text(title).role(.eyebrow, tint)
+            clock
+            Text(line).role(.title).lineLimit(1).minimumScaleFactor(0.7)
+            Text(detail(at: date)).role(.small, Theme.text2).lineLimit(1).minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+            action
+        }
+        .padding(.horizontal, pt(18))
+        .padding(.top, pt(42))
+        .padding(.bottom, pt(17))
+        .ignoresSafeArea()
+    }
+
+    @ViewBuilder private var clock: some View {
+        if let countdown = model.countdown {
+            CountdownDigits(countdown: countdown)
+        } else if let meters = model.runPart?.meters {
+            // To the next ten metres: the distance arrives in steps.
+            Text("\(Int((max(0, Double(meters) - model.partMeters) / 10).rounded(.up)) * 10) m")
+                .role(.timer, .white, single: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        } else {
+            PackElapsed(role: .timer)
+        }
+    }
+
+    private var reps: RunIntervals? { model.pack?.runIntervals }
+
+    private var title: String {
+        if model.isPaused { return "Paused" }
+        guard let part = model.runPart else { return "Done" }
+        return switch part.kind {
+        case .warmUp: "Warm up"
+        case .run: "Run \(part.rep) of \(reps?.reps ?? part.rep)"
+        case .walk: "Walk"
+        case .coolDown: "Cool down"
+        }
+    }
+
+    private var line: String {
+        guard let reps else { return "" }
+        guard let part = model.runPart else { return "\(reps.title) done" }
+        switch part.kind {
+        case .warmUp: return "Then \(reps.title)"
+        case .run:
+            return model.activity == .indoorRun
+                ? "Treadmill \(Format.weight(reps.kmh)) km/h"
+                : "Target \(pace(reps.paceSecPerKm)) /km"
+        case .walk: return "Next: run \(part.rep + 1) of \(reps.reps)"
+        case .coolDown: return "Easy"
+        }
+    }
+
+    /// Heart rate and distance; in a rep outdoors, the rep's own pace once there is enough to go on.
+    private func detail(at date: Date) -> String {
+        var parts: [String] = []
+        if model.runPart?.meters != nil, model.partMeters >= 50,
+           let now = Format.pace(seconds: model.partSeconds(at: date), meters: model.partMeters) {
+            parts.append("Now \(now) /km")
+        } else if let distance = health.distance {
+            parts.append(String(format: "%.2f km", distance / 1000))
+        }
+        if let bpm = health.heartRate { parts.append("\(Int(bpm.rounded())) bpm") }
+        return parts.joined(separator: " · ")
+    }
+
+    private func pace(_ seconds: Int) -> String {
+        String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
+    @ViewBuilder private var action: some View {
+        if model.runPart?.kind == .warmUp {
+            Button("Start reps") { model.nextRunPart() }
+                .buttonStyle(PrimaryButtonStyle(height: 38))
+        } else if model.runPart == nil {
+            Button("Finish") { Task { await model.finish() } }
+                .buttonStyle(PrimaryButtonStyle(height: 38))
+        } else {
+            Button { model.nextRunPart() } label: {
+                Image(systemName: "forward.end.fill").font(.system(size: pt(13), weight: .bold))
+            }
+            .buttonStyle(RoundButtonStyle())
+            .accessibilityLabel("Next")
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
     }
 }
 
