@@ -6,8 +6,9 @@ import SwiftData
 /// - **Sessions** logged on plan 11 (before 13 Oct 2026) sit under the weekday keys workouts had then: key "friday"
 ///   was Push B and is "saturday" from plan 12, and "sunday" is Full Rest. They are told apart by what was logged
 ///   in them, so this is safe to run any number of times and on a session that arrives from the other device.
-/// - **Plan edits** carry the plan version they were made on (`PlanEdits.planKeys`). Changes to days made before
-///   plan 13 describe workouts that are gone, so they are cleared once; the user's exercises and packs stay.
+/// - **Plan edits** carry the plan version they were made on (`PlanEdits.planKeys`). Changes to days made on an
+///   earlier plan describe workouts that are gone, so they are cleared once; the user's exercises and packs stay,
+///   and so do the workouts they put on a day (from plan 13 on, the first plan with workouts of a day).
 public enum PlanKeyMigration {
     public struct Report: Equatable, Sendable {
         /// Sessions given the key of the workout they were done in.
@@ -118,11 +119,29 @@ extension PlanEdits {
         guard planKeys < Self.currentPlanKeys else { return self }
         var next = self
         next.planKeys = Self.currentPlanKeys
-        report.daysCleared += Set(days.keys).union(dayPacks.keys).count
-        report.scheduleReset = report.scheduleReset || !schedule.isEmpty
         next.days = [:]
-        next.dayPacks = [:]
+        next.dayPacks = planKeys >= 13 ? Self.carried(dayPacks) : [:]
         next.schedule = [:]
+        report.daysCleared += Set(days.keys).union(dayPacks.keys.filter { next.dayPacks[$0] == nil }).count
+        report.scheduleReset = report.scheduleReset || !schedule.isEmpty
         return next
+    }
+
+    /// Plan 13's days with workouts of the user's own choosing, on the bundled plan: what they added stays, ahead
+    /// of the gym workout or after the day's own as they had it, and the rest of the day is the new plan's. A day
+    /// they only took from or reordered follows the new plan.
+    private static func carried(_ dayPacks: [String: [String]]) -> [String: [String]] {
+        guard let old = try? Plan.previousDaily().planPacks(), let new = try? Plan.bundled().planPacks() else {
+            return [:]
+        }
+        var carried: [String: [String]] = [:]
+        for (day, ids) in dayPacks {
+            let planned = new.ids(on: day)
+            let added = ids.filter { !old.ids(on: day).contains($0) && !planned.contains($0) }
+            guard !added.isEmpty else { continue }
+            let ahead = ids.prefix { $0 != Pack.mainId }.filter(added.contains)
+            carried[day] = ahead + planned + added.filter { !ahead.contains($0) }
+        }
+        return carried
     }
 }

@@ -125,8 +125,8 @@ public struct Plan: Codable, Hashable, Sendable {
 
     /// The day plan 13 took over: a workout logged before it was done on plan 12.
     public static let dailySince = day(12)
-    /// The day the bundled plan took over from plan 13.
-    public static let bundledSince = day(14)
+    /// When the bundled plan took over from plan 13: midday, 14 December. That morning's workout was plan 13's.
+    public static let bundledSince = day(14).addingTimeInterval(12 * 3600)
 
     /// The plan, as the apps showed it, that a workout of `date` was done on; nil for the bundled one.
     public static func retired(on date: Date) -> Plan? {

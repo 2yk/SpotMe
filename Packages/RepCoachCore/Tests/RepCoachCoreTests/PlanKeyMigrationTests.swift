@@ -161,6 +161,26 @@ final class PlanKeyMigrationTests: StoreTestCase {
         XCTAssertTrue(edits.days.isEmpty && edits.dayPacks.isEmpty)
     }
 
+    /// What he had on 14 Dec: an elliptical of his own ahead of Monday's weights, and Wednesday's circuit added.
+    func testWorkoutsPutOnADayStayOnTheNewPlan() throws {
+        let elliptical = Pack(id: "pack-elliptical", name: "Elliptical", kind: .cardio)
+        var old = PlanEdits(packs: [elliptical.id: elliptical],
+                            dayPacks: ["monday": [elliptical.id, "main", "plan-bike-rower-hiit", "plan-hiit-circuit"],
+                                       "friday": ["main"]])
+        old.planKeys = 13
+        try old.save(to: context)
+
+        XCTAssertEqual(try migrate().daysCleared, 1, "Friday only lost a workout that is gone")
+
+        let edits = PlanEdits.load(from: context)
+        XCTAssertEqual(edits.dayPacks, ["monday": ["pack-elliptical", "main", "plan-upper-circuit", "plan-zone2-walk",
+                                                   "plan-hiit-circuit"]])
+        let planned = try Plan.bundled().planPacks()
+        let monday = try XCTUnwrap(try Plan.bundled().withoutRuns().days.first { $0.key == "monday" })
+        XCTAssertEqual(edits.sessions(on: monday, planned: planned).map(\.name),
+                       ["Elliptical", "Weights A", "Upper HIIT", "Zone 2 Incline Walk", "HIIT Circuit"])
+    }
+
     func testEditsAreClearedOnce() throws {
         try saveOldEdits()
         try migrate()

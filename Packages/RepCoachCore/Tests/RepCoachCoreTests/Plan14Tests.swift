@@ -173,6 +173,7 @@ final class Plan14Tests: XCTestCase {
         XCTAssertEqual(Plan.retired(on: try on(11))?.planVersion, 12)
         XCTAssertEqual(Plan.retired(on: try on(12))?.planVersion, 13)
         XCTAssertEqual(Plan.retired(on: try on(13))?.planVersion, 13)
-        XCTAssertNil(Plan.retired(on: try on(14)))
+        XCTAssertEqual(Plan.retired(on: try on(14))?.planVersion, 13, "That morning's workout")
+        XCTAssertNil(Plan.retired(on: try on(14).addingTimeInterval(9 * 3600)))
     }
 }
