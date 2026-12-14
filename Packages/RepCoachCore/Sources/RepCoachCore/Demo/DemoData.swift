@@ -170,6 +170,8 @@ public enum DemoData {
         "db-bench-press": 22.5, "low-to-high-cable-fly": 10, "machine-shoulder-press": 35, "db-lateral-raise": 7,
         "ez-bar-skull-crusher": 20, "bayesian-cable-curl": 10, "cable-overhead-extension": 17.5,
         "weighted-plank": 10,
+        "seated-barbell-press": 30, "chest-supported-t-bar-row": 30, "barbell-curl": 25, "cable-external-rotation": 5,
+        "incline-barbell-bench-press": 35, "close-grip-bench-press": 30, "barbell-shrug": 60,
     ]
 }
 #endif

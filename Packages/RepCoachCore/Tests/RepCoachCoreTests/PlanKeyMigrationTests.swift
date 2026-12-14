@@ -115,7 +115,7 @@ final class PlanKeyMigrationTests: StoreTestCase {
     }
 
     func testASessionLoggedOnTheNewPlanIsNeverMoved() throws {
-        // Weights C on a plan 13 Friday holds Push B's DB Bench Press and none of Legs B: still Friday's.
+        // Weights C on the new plan's Friday holds Push B's DB Bench Press and none of Legs B: still Friday's.
         let date = calendar.date(byAdding: .day, value: 6, to: Plan.bundledSince)!
         let session = try logSession("db-bench-press", on: date, dayKey: "friday", [(22.5, 10)])
 
@@ -137,7 +137,7 @@ final class PlanKeyMigrationTests: StoreTestCase {
         let report = try migrate()
         let edits = PlanEdits.load(from: context)
 
-        XCTAssertEqual(edits.planKeys, 13)
+        XCTAssertEqual(edits.planKeys, PlanEdits.currentPlanKeys)
         XCTAssertTrue(edits.days.isEmpty)
         XCTAssertTrue(edits.schedule.isEmpty)
         XCTAssertEqual(report.daysCleared, 6)
@@ -189,7 +189,7 @@ final class PlanKeyMigrationTests: StoreTestCase {
         try sent.applyPlan(to: context)
 
         let stored = PlanEdits.load(from: context)
-        XCTAssertEqual(stored.planKeys, 13)
+        XCTAssertEqual(stored.planKeys, PlanEdits.currentPlanKeys)
         XCTAssertTrue(stored.days.isEmpty)
         XCTAssertTrue(stored.schedule.isEmpty)
     }

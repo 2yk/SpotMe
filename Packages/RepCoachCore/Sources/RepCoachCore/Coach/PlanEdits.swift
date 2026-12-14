@@ -27,7 +27,7 @@ public struct PlanEdits: Codable, Hashable, Sendable {
     public var dayPacks: [String: [String]]
 
     /// The plan version new edits are made on.
-    public static let currentPlanKeys = 13
+    public static let currentPlanKeys = 14
 
     public init(days: [String: [String]] = [:], custom: [String: PlanItem] = [:], schedule: [Int: String] = [:],
                 packs: [String: Pack] = [:], dayPacks: [String: [String]] = [:]) {

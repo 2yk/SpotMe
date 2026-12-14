@@ -44,13 +44,14 @@ extension Plan {
                                      uniquingKeysWith: { first, _ in first }))
     }
 
-    /// The plan's runs as packs, by day key: each "Run · …" item becomes that day's outdoor run, its goal read
-    /// from the item's "30 min" or "5 km". `self` is the plan as shipped, runs included.
+    /// The plan's runs and walks as packs, by day key: each "Run · …" or "Walk · …" item becomes that day's
+    /// outdoor run or walk, its goal read from the item's "30 min" or "5 km". `self` is the plan as shipped.
     public func runPacks() -> [String: Pack] {
         var packs: [String: Pack] = [:]
         for day in days {
-            guard let run = day.items.first(where: \.isRun) else { continue }
-            packs[day.key] = Pack(id: Pack.runId, name: run.name, kind: .cardio, activity: .outdoorRun,
+            guard let run = day.items.first(where: { $0.isRun || $0.isWalk }) else { continue }
+            packs[day.key] = Pack(id: Pack.runId, name: run.name, kind: .cardio,
+                                  activity: run.isWalk ? .outdoorWalk : .outdoorRun,
                                   goalMinutes: Self.minutes(in: run.display),
                                   goalKm: Self.kilometres(in: run.display), note: run.note)
         }

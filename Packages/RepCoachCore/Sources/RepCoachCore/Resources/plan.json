@@ -1,27 +1,42 @@
 {
-  "planVersion": 13,
+  "planVersion": 14,
   "deloadEveryNthWeek": 6,
   "days": [
     {
       "key": "monday",
       "weekday": 2,
       "title": "Monday",
-      "focus": "Weights A · Upper Strength",
-      "time": "~65 min + HIIT",
+      "focus": "Weights A · Upper Strength + Arms",
+      "time": "~85 min + HIIT + walk",
       "items": [
         {
           "name": "Warmup",
           "exerciseId": "weights-a-warmup",
           "group": "Warmup",
-          "display": "5 min+",
+          "display": "10 min",
           "steps": [
-            "Light cardio · 5 min",
+            "Light cardio · 10 min",
             "Band pull-aparts",
             "Arm circles",
             "Leg swings",
-            "One easy set of weighted pull-ups"
+            "One easy set of bench press"
           ],
           "kind": "checklist"
+        },
+        {
+          "name": "Barbell Bench Press",
+          "exerciseId": "barbell-bench-press",
+          "group": "Weights A",
+          "note": "Shoulder blades pinned, feet planted. Bar to the lower chest, elbows about 45°. Set the safeties or use a spotter.",
+          "display": "4 × 5–8",
+          "sets": 4,
+          "perSide": false,
+          "kind": "weighted",
+          "repMin": 5,
+          "repMax": 8,
+          "increment": 2.5,
+          "sessionsAtTopToProgress": 1,
+          "restSec": 180
         },
         {
           "name": "Weighted Pull-ups",
@@ -35,30 +50,30 @@
           "repMax": 5,
           "increment": 2.5,
           "sessionsAtTopToProgress": 1,
-          "restSec": 180,
+          "restSec": 90,
           "bodyweightBase": true,
           "kind": "weighted"
         },
         {
-          "name": "Incline DB Press",
-          "exerciseId": "incline-db-press",
+          "name": "Seated Barbell Overhead Press",
+          "exerciseId": "seated-barbell-press",
           "group": "Weights A",
-          "note": "30° bench. Deep stretch at the bottom, drive up.",
-          "display": "4 × 6–10",
-          "sets": 4,
+          "note": "Back fully supported on the bench — no arching.",
+          "display": "3 × 6–8",
+          "sets": 3,
           "perSide": false,
           "repMin": 6,
-          "repMax": 10,
+          "repMax": 8,
           "increment": 2.5,
           "sessionsAtTopToProgress": 1,
           "restSec": 90,
           "kind": "weighted"
         },
         {
-          "name": "Chest-Supported DB Row",
-          "exerciseId": "chest-supported-db-row",
+          "name": "Chest-Supported T-Bar Row",
+          "exerciseId": "chest-supported-t-bar-row",
           "group": "Weights A",
-          "note": "Chest on 30–45° bench. Zero back load. Pause 1 sec at top, squeeze blades.",
+          "note": "Chest on the pad: no back load. No T-bar? Swap to the DB row.",
           "display": "4 × 8–10",
           "sets": 4,
           "perSide": false,
@@ -70,10 +85,10 @@
           "kind": "weighted"
         },
         {
-          "name": "Seated DB Shoulder Press",
-          "exerciseId": "seated-db-shoulder-press",
+          "name": "Incline DB Press",
+          "exerciseId": "incline-db-press",
           "group": "Weights A",
-          "note": "Back fully supported on the bench — no arching.",
+          "note": "30° bench. Deep stretch at the bottom, drive up.",
           "display": "3 × 8–10",
           "sets": 3,
           "perSide": false,
@@ -82,20 +97,6 @@
           "increment": 2.5,
           "sessionsAtTopToProgress": 1,
           "restSec": 90,
-          "kind": "weighted"
-        },
-        {
-          "name": "Lat Pulldown",
-          "exerciseId": "lat-pulldown",
-          "group": "Weights A",
-          "display": "3 × 10–12",
-          "sets": 3,
-          "perSide": false,
-          "repMin": 10,
-          "repMax": 12,
-          "increment": 2.5,
-          "sessionsAtTopToProgress": 1,
-          "restSec": 75,
           "kind": "weighted"
         },
         {
@@ -110,30 +111,110 @@
           "repMax": 15,
           "increment": 2.5,
           "sessionsAtTopToProgress": 1,
-          "restSec": 75,
+          "restSec": 60,
           "kind": "weighted"
+        },
+        {
+          "name": "Barbell Curl",
+          "exerciseId": "barbell-curl",
+          "group": "Arms Superset",
+          "note": "Elbows at your sides, no swinging.",
+          "display": "3 × 8–12",
+          "sets": 3,
+          "perSide": false,
+          "repMin": 8,
+          "repMax": 12,
+          "increment": 2.5,
+          "sessionsAtTopToProgress": 1,
+          "restSec": 75,
+          "supersetGroup": "monday-arms",
+          "kind": "weighted"
+        },
+        {
+          "name": "Rope Pushdown",
+          "exerciseId": "rope-pushdown",
+          "group": "Arms Superset",
+          "note": "Spread rope at bottom, 1-sec squeeze.",
+          "display": "3 × 8–12",
+          "sets": 3,
+          "perSide": false,
+          "repMin": 8,
+          "repMax": 12,
+          "increment": 2.5,
+          "sessionsAtTopToProgress": 1,
+          "restSec": 75,
+          "kind": "weighted",
+          "supersetGroup": "monday-arms"
+        },
+        {
+          "name": "Cable External Rotation",
+          "exerciseId": "cable-external-rotation",
+          "group": "Rotator Cuff",
+          "note": "Light. Elbow pinned to your side, pain-free only.",
+          "display": "2 × 15/side",
+          "sets": 2,
+          "perSide": true,
+          "repMin": 15,
+          "repMax": 15,
+          "increment": 2.5,
+          "sessionsAtTopToProgress": 1,
+          "restSec": 60,
+          "kind": "weighted"
+        },
+        {
+          "name": "Stretch",
+          "exerciseId": "weights-a-stretch",
+          "group": "Stretch",
+          "display": "10 min",
+          "kind": "checklist"
         }
       ],
       "packs": [
         {
-          "id": "plan-bike-rower-hiit",
-          "name": "Bike HIIT",
+          "id": "plan-upper-circuit",
+          "name": "Upper HIIT",
           "kind": "intervals",
-          "note": "Bike or rower: 20 s hard, 40 s easy.",
+          "note": "30 s work, 30 s rest. No ski erg: band pull-apart sprints.",
           "intervals": {
             "style": "hiit",
+            "restSec": 30,
+            "rounds": 3,
+            "roundRestSec": 30,
             "moves": [
               {
-                "id": "D9A17EC1-A9FF-5431-ABDE-0A5FE29B1617",
-                "name": "Bike or Rower",
-                "workSec": 20,
-                "exerciseId": "rowing-machine"
+                "id": "C90FDBF6-97CD-569C-B918-417B44B4F31F",
+                "name": "Battle Ropes",
+                "workSec": 30,
+                "exerciseId": "battle-ropes"
+              },
+              {
+                "id": "39A0032F-BA6D-5D44-AAA4-339BBE793CF3",
+                "name": "Med-Ball Slams",
+                "workSec": 30,
+                "exerciseId": "medicine-ball-slam"
+              },
+              {
+                "id": "7EB936E1-530D-5CF5-87C1-B4E7784F103C",
+                "name": "Plank Shoulder Taps",
+                "workSec": 30,
+                "exerciseId": "plank-shoulder-tap"
+              },
+              {
+                "id": "82126F78-03CE-5309-9E73-4AD59478429F",
+                "name": "Ski Erg Sprint",
+                "workSec": 30,
+                "exerciseId": "ski-erg"
               }
-            ],
-            "restSec": 40,
-            "rounds": 10,
-            "roundRestSec": 40
+            ]
           }
+        },
+        {
+          "id": "plan-zone2-walk",
+          "name": "Zone 2 Incline Walk",
+          "kind": "cardio",
+          "activity": "indoorWalk",
+          "goalMinutes": 10,
+          "note": "HR 132–143: talk in full sentences."
         }
       ]
     },
@@ -142,13 +223,13 @@
       "weekday": 3,
       "title": "Tuesday",
       "focus": "Interval Run + Weights B · Legs",
-      "time": "~36 min run + ~50 min gym",
+      "time": "~35 min run + ~60 min gym",
       "items": [
         {
           "name": "Interval Run",
           "exerciseId": "interval-run",
           "group": "Run · Intervals",
-          "note": "10 min easy warmup · 6 × 400 m at 10.5 km/h, 90 s walk between · 5 min easy cool down.",
+          "note": "10 min easy warmup · 6 × 400 m at 10.0 km/h, 90 s walk between · 5 min easy cool down.",
           "display": "6 × 400 m",
           "kind": "checklist"
         },
@@ -156,29 +237,44 @@
           "name": "Warmup",
           "exerciseId": "weights-b-warmup",
           "group": "Warmup",
-          "display": "5 min+",
+          "display": "5 min",
           "steps": [
             "Light cardio · 5 min",
             "Band pull-aparts",
             "Arm circles",
             "Leg swings",
-            "One easy set of leg press"
+            "One easy set of hack squat"
           ],
           "kind": "checklist"
         },
         {
-          "name": "Leg Press",
-          "exerciseId": "leg-press",
+          "name": "Hack Squat",
+          "exerciseId": "hack-squat",
           "group": "Weights B · Legs",
-          "note": "Feet mid-plate. Stop before hips lift off the pad at the bottom.",
+          "note": "Back flat on the pad. Down to parallel. No hack squat? Swap to the Smith machine.",
+          "display": "4 × 6–10",
+          "sets": 4,
+          "perSide": false,
+          "kind": "weighted",
+          "repMin": 6,
+          "repMax": 10,
+          "increment": 5.0,
+          "sessionsAtTopToProgress": 1,
+          "restSec": 180
+        },
+        {
+          "name": "Barbell Hip Thrust",
+          "exerciseId": "hip-thrust",
+          "group": "Weights B · Legs",
+          "note": "Pause 2 sec at top. Chin tucked, ribs down.",
           "display": "4 × 8–12",
           "sets": 4,
           "perSide": false,
           "repMin": 8,
           "repMax": 12,
-          "increment": 10.0,
+          "increment": 5.0,
           "sessionsAtTopToProgress": 1,
-          "restSec": 150,
+          "restSec": 90,
           "kind": "weighted"
         },
         {
@@ -197,21 +293,6 @@
           "kind": "weighted"
         },
         {
-          "name": "Hip Thrust",
-          "exerciseId": "hip-thrust",
-          "group": "Weights B · Legs",
-          "note": "Pause 2 sec at top. Chin tucked, ribs down.",
-          "display": "4 × 8–12",
-          "sets": 4,
-          "perSide": false,
-          "repMin": 8,
-          "repMax": 12,
-          "increment": 5.0,
-          "sessionsAtTopToProgress": 1,
-          "restSec": 90,
-          "kind": "weighted"
-        },
-        {
           "name": "Lying Hamstring Curl",
           "exerciseId": "lying-hamstring-curl",
           "group": "Weights B · Legs",
@@ -225,6 +306,20 @@
           "sessionsAtTopToProgress": 1,
           "restSec": 75,
           "kind": "weighted"
+        },
+        {
+          "name": "Nordic Hamstring Curl",
+          "exerciseId": "nordic-curl",
+          "group": "Weights B · Legs",
+          "note": "Lowering only, slow.",
+          "display": "3 × 4–6",
+          "sets": 3,
+          "perSide": false,
+          "repMin": 4,
+          "repMax": 6,
+          "loadable": false,
+          "restSec": 90,
+          "kind": "reps"
         },
         {
           "name": "Hip Abductor Machine",
@@ -282,6 +377,13 @@
           "loadable": false,
           "restSec": 45,
           "kind": "reps"
+        },
+        {
+          "name": "Stretch",
+          "exerciseId": "weights-b-stretch",
+          "group": "Stretch",
+          "display": "10 min",
+          "kind": "checklist"
         }
       ]
     },
@@ -290,15 +392,15 @@
       "weekday": 4,
       "title": "Wednesday",
       "focus": "Calisthenics A · Upper Body + Core",
-      "time": "~50 min + HIIT",
+      "time": "~80 min + HIIT",
       "items": [
         {
           "name": "Warmup",
           "exerciseId": "calisthenics-a-warmup",
           "group": "Warmup",
-          "display": "5 min+",
+          "display": "10 min",
           "steps": [
-            "Light cardio · 5 min",
+            "Light cardio · 10 min",
             "Band pull-aparts",
             "Arm circles",
             "Leg swings",
@@ -395,6 +497,21 @@
           "repMax": 10,
           "loadable": false,
           "restSec": 90,
+          "kind": "reps",
+          "note": "3-sec lowering."
+        },
+        {
+          "name": "Diamond Push-Ups",
+          "exerciseId": "diamond-push-up",
+          "group": "Calisthenics A",
+          "note": "Triceps. Hands together under the chest.",
+          "display": "2 × 10–15",
+          "sets": 2,
+          "perSide": false,
+          "repMin": 10,
+          "repMax": 15,
+          "loadable": false,
+          "restSec": 60,
           "kind": "reps"
         },
         {
@@ -424,6 +541,24 @@
           "loadable": false,
           "restSec": 45,
           "kind": "reps"
+        },
+        {
+          "name": "Handstand + L-Sit Practice",
+          "exerciseId": "calisthenics-a-skills",
+          "group": "Skills",
+          "display": "10 min",
+          "steps": [
+            "Wall handstand holds",
+            "L-sit progression"
+          ],
+          "kind": "checklist"
+        },
+        {
+          "name": "Stretch",
+          "exerciseId": "calisthenics-a-stretch",
+          "group": "Stretch",
+          "display": "10 min",
+          "kind": "checklist"
         }
       ],
       "packs": [
@@ -431,44 +566,44 @@
           "id": "plan-hiit-circuit",
           "name": "HIIT Circuit",
           "kind": "intervals",
-          "note": "40 s work, 20 s rest.",
+          "note": "40 s work, 20 s rest. Knee complains: more battle ropes.",
           "intervals": {
             "style": "hiit",
+            "restSec": 20,
+            "rounds": 4,
+            "roundRestSec": 20,
             "moves": [
               {
-                "id": "7A8AB914-4688-5BF3-90A6-8BD5195D4F52",
-                "name": "Burpees",
-                "workSec": 40,
-                "exerciseId": "burpee"
-              },
-              {
-                "id": "4ABDC302-94C3-5798-9CD5-4DB6A97BAC17",
-                "name": "Mountain Climbers",
-                "workSec": 40,
-                "exerciseId": "mountain-climber"
-              },
-              {
-                "id": "65545FEB-801D-5E8B-90D4-269AE211638E",
+                "id": "31991F7F-8735-5063-A335-2D4492B4B2EA",
                 "name": "Battle Ropes",
                 "workSec": 40,
                 "exerciseId": "battle-ropes"
               },
               {
-                "id": "DC36DF27-422F-5E20-AACD-43C9E3ED765B",
+                "id": "F2F08947-624C-5E2D-8641-C8D997A69495",
+                "name": "Mountain Climbers",
+                "workSec": 40,
+                "exerciseId": "mountain-climber"
+              },
+              {
+                "id": "A8BE2970-A8E5-5E0D-94D5-D681198A7501",
                 "name": "Plank Jacks",
                 "workSec": 40,
                 "exerciseId": "plank-jack"
               },
               {
-                "id": "FA0C3C4B-60D5-5357-9FC8-E86B48DA6C12",
-                "name": "High Knees",
+                "id": "43DEE354-2633-50CF-AA98-0D17BE51336A",
+                "name": "Med-Ball Slams",
                 "workSec": 40,
-                "exerciseId": "high-knees"
+                "exerciseId": "medicine-ball-slam"
+              },
+              {
+                "id": "E32C29B4-3C5E-5D47-BFFA-556ED9236163",
+                "name": "Jump Rope",
+                "workSec": 40,
+                "exerciseId": "jump-rope"
               }
-            ],
-            "restSec": 20,
-            "rounds": 4,
-            "roundRestSec": 20
+            ]
           }
         }
       ]
@@ -478,7 +613,7 @@
       "weekday": 5,
       "title": "Thursday",
       "focus": "Tempo Run + Calisthenics B · Legs + Core",
-      "time": "30 min run + ~45 min gym",
+      "time": "30 min run + ~55 min gym",
       "items": [
         {
           "name": "Tempo Run",
@@ -513,7 +648,8 @@
           "repMax": 8,
           "loadable": false,
           "restSec": 150,
-          "kind": "reps"
+          "kind": "reps",
+          "note": "Box at knee height; higher if the knee complains."
         },
         {
           "name": "Walking Lunges",
@@ -527,20 +663,6 @@
           "loadable": true,
           "increment": 2.5,
           "restSec": 75,
-          "kind": "reps"
-        },
-        {
-          "name": "Nordic Hamstring Curl",
-          "exerciseId": "nordic-curl",
-          "group": "Calisthenics B · Legs",
-          "note": "Lowering only, slow.",
-          "display": "3 × 4–6",
-          "sets": 3,
-          "perSide": false,
-          "repMin": 4,
-          "repMax": 6,
-          "loadable": false,
-          "restSec": 90,
           "kind": "reps"
         },
         {
@@ -636,6 +758,13 @@
           "loadable": false,
           "restSec": 45,
           "kind": "timed"
+        },
+        {
+          "name": "Stretch",
+          "exerciseId": "calisthenics-b-stretch",
+          "group": "Stretch",
+          "display": "10 min",
+          "kind": "checklist"
         }
       ]
     },
@@ -644,35 +773,50 @@
       "weekday": 6,
       "title": "Friday",
       "focus": "Weights C · Upper Muscle + Arms",
-      "time": "~60 min + HIIT",
+      "time": "~80 min + HIIT + cardio",
       "items": [
         {
           "name": "Warmup",
           "exerciseId": "weights-c-warmup",
           "group": "Warmup",
-          "display": "5 min+",
+          "display": "10 min",
           "steps": [
-            "Light cardio · 5 min",
+            "Light cardio · 10 min",
             "Band pull-aparts",
             "Arm circles",
             "Leg swings",
-            "One easy set of DB bench press"
+            "One easy set of incline bench press"
           ],
           "kind": "checklist"
         },
         {
-          "name": "DB Bench Press",
-          "exerciseId": "db-bench-press",
+          "name": "Incline Barbell Bench Press",
+          "exerciseId": "incline-barbell-bench-press",
           "group": "Weights C",
-          "note": "Flat. Deeper range than barbell.",
-          "display": "3 × 8–12",
+          "note": "30–45° bench. Set the safeties or use a spotter.",
+          "display": "4 × 6–10",
+          "sets": 4,
+          "perSide": false,
+          "repMin": 6,
+          "repMax": 10,
+          "increment": 2.5,
+          "sessionsAtTopToProgress": 1,
+          "restSec": 180,
+          "kind": "weighted"
+        },
+        {
+          "name": "Close-Grip Bench Press",
+          "exerciseId": "close-grip-bench-press",
+          "group": "Weights C",
+          "note": "Hands about shoulder-width, elbows close.",
+          "display": "3 × 8–10",
           "sets": 3,
           "perSide": false,
           "repMin": 8,
-          "repMax": 12,
+          "repMax": 10,
           "increment": 2.5,
           "sessionsAtTopToProgress": 1,
-          "restSec": 150,
+          "restSec": 90,
           "kind": "weighted"
         },
         {
@@ -734,9 +878,10 @@
           "kind": "weighted"
         },
         {
-          "name": "DB Shrugs",
-          "exerciseId": "db-shrug",
+          "name": "Barbell Shrug",
+          "exerciseId": "barbell-shrug",
           "group": "Weights C",
+          "note": "Straight up, pause, no rolling.",
           "display": "3 × 10–12",
           "sets": 3,
           "perSide": false,
@@ -752,21 +897,6 @@
           "exerciseId": "incline-db-curl",
           "group": "Arms",
           "note": "45° bench, arms hang behind body. Slow 3-sec lower.",
-          "display": "3 × 8–12",
-          "sets": 3,
-          "perSide": false,
-          "repMin": 8,
-          "repMax": 12,
-          "increment": 2.5,
-          "sessionsAtTopToProgress": 1,
-          "restSec": 75,
-          "kind": "weighted"
-        },
-        {
-          "name": "Preacher Curl",
-          "exerciseId": "preacher-curl",
-          "group": "Arms",
-          "note": "Full stretch at bottom, no bounce.",
           "display": "3 × 10–12",
           "sets": 3,
           "perSide": false,
@@ -776,6 +906,21 @@
           "sessionsAtTopToProgress": 1,
           "restSec": 75,
           "kind": "weighted"
+        },
+        {
+          "name": "Hammer Curl",
+          "exerciseId": "hammer-curl",
+          "group": "Arms",
+          "note": "Thumbs up. Brachialis pushes the biceps up — adds visible arm size.",
+          "display": "3 × 10–12",
+          "sets": 3,
+          "perSide": false,
+          "kind": "weighted",
+          "repMin": 10,
+          "repMax": 12,
+          "increment": 2.5,
+          "sessionsAtTopToProgress": 1,
+          "restSec": 75
         },
         {
           "name": "Overhead Cable Extension",
@@ -787,21 +932,6 @@
           "perSide": false,
           "repMin": 10,
           "repMax": 12,
-          "increment": 2.5,
-          "sessionsAtTopToProgress": 1,
-          "restSec": 75,
-          "kind": "weighted"
-        },
-        {
-          "name": "Rope Pushdown",
-          "exerciseId": "rope-pushdown",
-          "group": "Arms",
-          "note": "Spread rope at bottom, 1-sec squeeze.",
-          "display": "3 × 12–15",
-          "sets": 3,
-          "perSide": false,
-          "repMin": 12,
-          "repMax": 15,
           "increment": 2.5,
           "sessionsAtTopToProgress": 1,
           "restSec": 75,
@@ -834,70 +964,67 @@
           "sessionsAtTopToProgress": 1,
           "restSec": 60,
           "kind": "weighted"
+        },
+        {
+          "name": "Stretch",
+          "exerciseId": "weights-c-stretch",
+          "group": "Stretch",
+          "display": "10 min",
+          "kind": "checklist"
         }
       ],
       "packs": [
         {
-          "id": "plan-bike-sprints",
-          "name": "Bike Sprints",
+          "id": "plan-friday-circuit",
+          "name": "Full-Body HIIT",
           "kind": "intervals",
-          "note": "8 × 20 s all-out, 10 s rest. Twice, 2 min between.",
+          "note": "40 s work, 20 s rest. Knee complains: more battle ropes.",
           "intervals": {
             "style": "hiit",
+            "restSec": 20,
+            "rounds": 3,
+            "roundRestSec": 20,
             "moves": [
               {
-                "id": "C6EA9693-1936-560D-B12E-BF829A5747A1",
-                "name": "Bike Sprint",
-                "workSec": 20,
-                "exerciseId": "bike-sprint"
+                "id": "98F218E7-8B92-5571-AF5E-9E07EC92647C",
+                "name": "DB Thrusters",
+                "workSec": 40,
+                "exerciseId": "db-thruster"
               },
               {
-                "id": "842E4044-E4BC-5D73-A537-5A113F5E1F99",
-                "name": "Bike Sprint",
-                "workSec": 20,
-                "exerciseId": "bike-sprint"
+                "id": "C69EBE06-72AB-5DCE-BEA7-4D01C0AFD747",
+                "name": "Battle Ropes",
+                "workSec": 40,
+                "exerciseId": "battle-ropes"
               },
               {
-                "id": "6745FE41-6B2B-5916-816D-59C17F195C08",
-                "name": "Bike Sprint",
-                "workSec": 20,
-                "exerciseId": "bike-sprint"
+                "id": "454F6755-5341-50AE-9CE6-D11FE327C27C",
+                "name": "Renegade Rows",
+                "workSec": 40,
+                "exerciseId": "renegade-row"
               },
               {
-                "id": "8C2B4608-B278-552C-BBCF-BCE873AD4AB3",
-                "name": "Bike Sprint",
-                "workSec": 20,
-                "exerciseId": "bike-sprint"
+                "id": "4676D73F-38F6-562B-AC6A-7BDC4CD2FAB4",
+                "name": "Mountain Climbers",
+                "workSec": 40,
+                "exerciseId": "mountain-climber"
               },
               {
-                "id": "27615FBD-C354-5071-BD0A-D7A14A76EFDC",
-                "name": "Bike Sprint",
-                "workSec": 20,
-                "exerciseId": "bike-sprint"
-              },
-              {
-                "id": "FDC905AE-3871-57D0-8950-B77158A74DEE",
-                "name": "Bike Sprint",
-                "workSec": 20,
-                "exerciseId": "bike-sprint"
-              },
-              {
-                "id": "FBEE93A5-CD90-5B87-A177-28A11F36F61D",
-                "name": "Bike Sprint",
-                "workSec": 20,
-                "exerciseId": "bike-sprint"
-              },
-              {
-                "id": "92DB6486-7112-54D2-B232-203DFB49C1C1",
-                "name": "Bike Sprint",
-                "workSec": 20,
-                "exerciseId": "bike-sprint"
+                "id": "5B340FAC-D010-56D9-BE12-BC395C7F4AB3",
+                "name": "Jump Rope",
+                "workSec": 40,
+                "exerciseId": "jump-rope"
               }
-            ],
-            "restSec": 10,
-            "rounds": 2,
-            "roundRestSec": 120
+            ]
           }
+        },
+        {
+          "id": "plan-zone2-cardio",
+          "name": "Zone 2 Cardio",
+          "kind": "cardio",
+          "activity": "indoorCycle",
+          "goalMinutes": 10,
+          "note": "Bike or any machine, HR 132–143."
         }
       ]
     },
@@ -906,7 +1033,7 @@
       "weekday": 7,
       "title": "Saturday",
       "focus": "Long Run + Calisthenics C · Core + Skills",
-      "time": "~45 min run + ~30 min gym",
+      "time": "~45 min run + ~35 min gym",
       "items": [
         {
           "name": "Long Run",
@@ -1000,6 +1127,20 @@
           "kind": "timed"
         },
         {
+          "name": "Back Extension",
+          "exerciseId": "back-extension",
+          "group": "Calisthenics C",
+          "note": "45° bench, 2 s up, 2 s down. Stop at a straight line. Skip if the back hurts.",
+          "display": "2 × 12",
+          "sets": 2,
+          "perSide": false,
+          "repMin": 12,
+          "repMax": 12,
+          "loadable": false,
+          "restSec": 45,
+          "kind": "reps"
+        },
+        {
           "name": "Bird-Dog",
           "exerciseId": "bird-dog",
           "group": "Calisthenics C",
@@ -1026,6 +1167,13 @@
           "loadable": false,
           "restSec": 45,
           "kind": "reps"
+        },
+        {
+          "name": "Stretch",
+          "exerciseId": "calisthenics-c-stretch",
+          "group": "Stretch",
+          "display": "15 min",
+          "kind": "checklist"
         }
       ]
     },
@@ -1034,21 +1182,21 @@
       "weekday": 1,
       "title": "Sunday",
       "focus": "Active Recovery · Walk + Mobility",
-      "time": "30–60 min",
+      "time": "75–90 min",
       "items": [
         {
-          "name": "Brisk Walk or Easy Cycle",
+          "name": "Brisk Walk",
           "exerciseId": "walk-or-easy-cycle",
-          "group": "Active Recovery",
-          "note": "Genuinely easy.",
-          "display": "30–45 min",
+          "group": "Walk · Recovery",
+          "note": "Genuinely easy pace. Easy cycling works too.",
+          "display": "45–60 min",
           "kind": "checklist"
         },
         {
-          "name": "Mobility Flow",
+          "name": "Mobility + Yoga Flow",
           "exerciseId": "mobility-flow",
           "group": "Active Recovery",
-          "display": "15–20 min",
+          "display": "30 min",
           "steps": [
             "World's greatest stretch",
             "90/90 hips",

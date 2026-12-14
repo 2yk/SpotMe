@@ -106,7 +106,7 @@ struct SessionScreen: View {
         let session = row.session
         // The list it was done from: the day's gym workout (of the plan at the time), or a strength pack, the
         // user's or the plan's.
-        let plan = session.date < Plan.bundledSince ? Plan.previousGym ?? today.editedPlan : today.editedPlan
+        let plan = Plan.retired(on: session.date) ?? today.editedPlan
         let listed = session.isMain
             ? plan.days.first { $0.key == session.dayKey }
                 .map { today.planEdits.combined($0, planned: today.planPacks).items }

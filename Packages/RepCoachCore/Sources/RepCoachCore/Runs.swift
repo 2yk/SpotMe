@@ -5,6 +5,11 @@ extension PlanItem {
     public var isRun: Bool {
         kind == .checklist && (group == "Run" || group.hasPrefix("Run ·"))
     }
+
+    /// The plan's walk ("Walk · Recovery"): a session of its own, like a run.
+    public var isWalk: Bool {
+        kind == .checklist && (group == "Walk" || group.hasPrefix("Walk ·"))
+    }
 }
 
 extension PlanDay {
@@ -13,7 +18,7 @@ extension PlanDay {
     /// "~30 min run + ~65 min gym" → "~65 min gym", "~70 min · no run" → "~70 min".
     public func withoutRuns() -> PlanDay {
         var day = self
-        day.items.removeAll { $0.isRun }
+        day.items.removeAll { $0.isRun || $0.isWalk }
         day.focus = Self.dropping(focus, at: " + ") { $0.hasSuffix("Run") }
         let mentionsRun = { (part: String) in
             part.range(of: #"\brun\b"#, options: [.regularExpression, .caseInsensitive]) != nil

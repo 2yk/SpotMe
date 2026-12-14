@@ -196,7 +196,9 @@ final class TodayModel {
 
     /// Back to today's plan day, following the date again.
     func showToday() {
-        guard let key = plan.day(for: .now, calendar: calendar)?.key else { return }
+        // In the demo, `-day` stands for today, so a screen or test about one day holds on every weekday.
+        let demoKey = LaunchOptions.demo ? LaunchOptions.dayKey : nil
+        guard let key = demoKey ?? plan.day(for: .now, calendar: calendar)?.key else { return }
         select(key)
         followsToday = true
     }

@@ -104,7 +104,7 @@ public struct Plan: Codable, Hashable, Sendable {
         day(forWeekday: calendar.component(.weekday, from: date))
     }
 
-    /// The plan that ships with the app: plan 13, the Daily Flex plan.
+    /// The plan that ships with the app: plan 14, the Daily Flex plan.
     public static func bundled() throws -> Plan {
         try load("plan")
     }
@@ -118,9 +118,25 @@ public struct Plan: Codable, Hashable, Sendable {
     /// `previous()` without its runs, as the apps showed it.
     public static let previousGym: Plan? = try? previous().withoutRuns()
 
+    /// Plan 13, which ran from 12 to 14 December: its exercises keep their names in History.
+    public static func previousDaily() throws -> Plan { try load("plan-13") }
+
+    public static let previousDailyGym: Plan? = try? previousDaily().withoutRuns()
+
     /// The day plan 13 took over: a workout logged before it was done on plan 12.
-    public static let bundledSince = DateComponents(calendar: Calendar(identifier: .gregorian),
-                                                   year: 2026, month: 12, day: 12).date!
+    public static let dailySince = day(12)
+    /// The day the bundled plan took over from plan 13.
+    public static let bundledSince = day(14)
+
+    /// The plan, as the apps showed it, that a workout of `date` was done on; nil for the bundled one.
+    public static func retired(on date: Date) -> Plan? {
+        if date < dailySince { return previousGym }
+        return date < bundledSince ? previousDailyGym : nil
+    }
+
+    private static func day(_ december: Int) -> Date {
+        DateComponents(calendar: Calendar(identifier: .gregorian), year: 2026, month: 12, day: december).date!
+    }
 
     private static func load(_ resource: String) throws -> Plan {
         guard let url = Bundle.module.url(forResource: resource, withExtension: "json") else {

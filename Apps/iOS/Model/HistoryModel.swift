@@ -106,8 +106,10 @@ final class HistoryModel {
             day.items.forEach { add($0, dayTitle: day.title) }
         }
         library.forEach { add($0, dayTitle: Self.notInPlan) }
-        // Exercises of the plan before this one keep their names with their history.
-        for item in Plan.previousGym?.days.flatMap(\.items) ?? [] { add(item, dayTitle: Self.notInPlan) }
+        // Exercises of the plans before this one keep their names with their history.
+        for old in [Plan.previousDailyGym, Plan.previousGym] {
+            for item in old?.days.flatMap(\.items) ?? [] { add(item, dayTitle: Self.notInPlan) }
+        }
         // Exercises logged by a swap on the watch that are in no plan: by their own names.
         let logged = (try? store.loggedExerciseIds()) ?? []
         for id in logged.subtracting(seen).sorted() {
@@ -123,7 +125,7 @@ final class HistoryModel {
         let packs = edits.packs
         sessions = stored.map { session in
             // A workout from before this plan is named and counted by the plan it was done on.
-            let then = session.date < Plan.bundledSince ? Plan.previousGym : nil
+            let then = Plan.retired(on: session.date)
             let day = (then ?? plan).days.first { $0.key == session.dayKey }
             let seconds = session.activeSeconds ?? session.endedAt.map { $0.timeIntervalSince(session.date) }
             let retired = then.flatMap { PlanKeyMigration.retiredHeadline(of: session, in: $0) }
