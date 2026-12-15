@@ -11,6 +11,7 @@ cues = {
     # Run in reps (Tuesday)
     "warmup": "Warm up. Ten minutes, easy.",
     "fifty_left": "Fifty metres to go.",
+    "warmup_plain": "Warm up.",
     "walk": "Walk. Ninety seconds.",
     "walk_plain": "Walk.",
     "cooldown": "Cool down. Five minutes, easy.",

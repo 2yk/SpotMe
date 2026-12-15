@@ -24,7 +24,7 @@ Four voices, 2 female and 2 male, at least 2 of them Indian English. One file pe
 
 ## Step 2: every line, in the chosen voice
 
-- One file per entry of the `cues` object in `voice/cues.json` (301 at commit 7720993): `voice/clips/<key>.m4a`,
+- One file per entry of the `cues` object in `voice/cues.json` (302; `warmup_plain` was added after 7720993, so use the latest): `voice/clips/<key>.m4a`,
   the key exactly as written.
 - AAC-LC in `.m4a`, mono, 24 kHz or higher, about 48 kbps.
 - Silence trimmed: under 50 ms at the start, under 150 ms at the end.
