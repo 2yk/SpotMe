@@ -20,6 +20,9 @@ final class VoicePlayer {
                 guard !Task.isCancelled else { return }
                 await self?.play(line)
             }
+            // Held a moment before the sound is given back: the lines of a countdown come a second apart, and an
+            // audiobook would stop and start between each.
+            try? await Task.sleep(for: .seconds(1.5))
             // A line cut off by the next one leaves the music down for it.
             guard !Task.isCancelled else { return }
             self?.duck(false)
@@ -53,7 +56,8 @@ final class VoicePlayer {
         }
     }
 
-    /// Takes the audio session while something is said, so music on the watch drops and comes back.
+    /// Takes the audio session while something is said: music on the watch drops and comes back, and spoken audio
+    /// (an audiobook, a podcast) pauses and carries on.
     private func duck(_ on: Bool) {
         let session = AVAudioSession.sharedInstance()
         do {
