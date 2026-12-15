@@ -21,7 +21,7 @@ struct SettingsScreen: View {
                 VStack(alignment: .leading, spacing: 14) {
                     programGroup($store.settings.rampUps)
                     healthGroup($store.settings.healthWorkouts)
-                    watchGroup($store.settings.restHaptics)
+                    watchGroup($store.settings.restHaptics, voice: $store.settings.voiceCues)
                     dataGroup
                     aboutGroup
                 }
@@ -73,14 +73,15 @@ struct SettingsScreen: View {
         }
     }
 
-    private func watchGroup(_ haptics: Binding<Bool>) -> some View {
+    private func watchGroup(_ haptics: Binding<Bool>, voice: Binding<Bool>) -> some View {
         SpotFormGroup(
             title: "Watch",
-            footnotes: ["Sessions arrive after Finish workout on the watch, even if the phone was out of range. Rest haptics: a tap at 10 seconds left and another when rest is over."]
+            footnotes: ["Sessions arrive after Finish workout on the watch, even if the phone was out of range. Rest haptics: a tap at 10 seconds left and another when rest is over. Voice cues: the watch says each part of a run or circuit, and when rest ends."]
         ) {
             SpotRow(title: "Apple Watch") { SpotValue(text: watchStatus.text, color: watchStatus.color) }
             SpotRow(title: "Last session in") { SpotValue(text: lastSession, color: Theme.text2) }
             SpotSwitchRow(title: "Rest timer haptics", isOn: haptics)
+            SpotSwitchRow(title: "Voice cues", isOn: voice)
             SpotActionRow(title: "Send plan to watch") { sync.sendContext() }
                 .disabled(!watchReady)
                 .opacity(watchReady ? 1 : 0.4)

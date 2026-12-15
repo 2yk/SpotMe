@@ -85,8 +85,8 @@ targets:
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.yeshu.RepCoach
         WKBackgroundModes: [workout-processing]
-        # The GPS route of an outdoor run, with the wrist down.
-        UIBackgroundModes: [location]
+        # The GPS route of an outdoor run, and the spoken cues, with the wrist down.
+        UIBackgroundModes: [location, audio]
         NSHealthShareUsageDescription: SpotMe reads your heart rate, distance and floors during your workouts.
         NSHealthUpdateUsageDescription: SpotMe saves your workouts and run routes to Health.
         NSLocationWhenInUseUsageDescription: SpotMe records the route of your outdoor runs.

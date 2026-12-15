@@ -562,7 +562,8 @@ final class WorkoutModel {
     #endif
 
     private func scheduleBreak(_ countdown: Countdown) {
-        breakAlarm.schedule(countdown, haptics: today.settings.restHaptics) { [weak self] in self?.advance() }
+        breakAlarm.schedule(countdown, haptics: today.settings.restHaptics,
+                            voice: today.settings.voiceCues) { [weak self] in self?.advance() }
     }
 
     private func cancelBreak() {

@@ -1,4 +1,5 @@
 import Foundation
+import RepCoachCore
 
 /// A rest between sets, or the break before the next item: counts down to `endsAt`, or holds while paused.
 struct Countdown: Hashable {
@@ -50,21 +51,30 @@ struct Countdown: Hashable {
     }
 }
 
-/// Fires a countdown's haptics and its end. Scheduling again replaces what was scheduled; nothing fires while
+/// Fires a countdown's haptics, its spoken lines and its end. Scheduling again replaces what was scheduled; nothing fires while
 /// the countdown is paused.
 @MainActor
 final class CountdownAlarm {
     private var tasks: [Task<Void, Never>] = []
 
-    func schedule(_ countdown: Countdown, haptics: Bool, onEnd: @escaping @MainActor () -> Void) {
+    func schedule(_ countdown: Countdown, haptics: Bool, voice: Bool, onEnd: @escaping @MainActor () -> Void) {
         cancel()
         guard let endsAt = countdown.endsAt else { return }
         let warning = endsAt.addingTimeInterval(-10)
-        if haptics, warning > .now {
-            tasks.append(Self.after(warning) { Haptics.play(.restWarning) })
+        if haptics || voice, warning > .now {
+            tasks.append(Self.after(warning) {
+                if haptics { Haptics.play(.restWarning) }
+                if voice { VoicePlayer.shared.say([VoiceCues.tenLeft]) }
+            })
+        }
+        for left in VoiceCues.counts(for: countdown.duration) where voice {
+            let at = endsAt.addingTimeInterval(-TimeInterval(left))
+            guard at > .now, let line = VoiceCues.count(left) else { continue }
+            tasks.append(Self.after(at) { VoicePlayer.shared.say([line]) })
         }
         tasks.append(Self.after(endsAt) {
             if haptics { Haptics.play(.restOver) }
+            if voice { VoicePlayer.shared.say([VoiceCues.restOver]) }
             onEnd()
         })
     }

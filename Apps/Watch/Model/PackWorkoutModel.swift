@@ -224,6 +224,7 @@ final class PackWorkoutModel {
     func discard() {
         guard phase == .running else { return }
         stopTimers()
+        VoicePlayer.shared.stop()
         health.discard()
         if let session {
             let id = session.id
@@ -272,8 +273,12 @@ final class PackWorkoutModel {
         cancelAlarms()
         countdown = nil
         rememberRun()
-        guard let part = runPart else { return Haptics.play(.done) }
+        guard let part = runPart else {
+            Haptics.play(.done)
+            return say([VoiceCues.runDone])
+        }
         Haptics.play(part.kind == .run ? .work : .rest)
+        say([VoiceCues.start(part, of: pack?.runIntervals?.reps ?? 0)])
         time(part)
     }
 
@@ -290,6 +295,7 @@ final class PackWorkoutModel {
     private func watchReps(_ reps: RunIntervals) {
         repWatch?.cancel()
         repWatch = Task { [weak self] in
+            var warned = -1
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard let self, self.isRunning else { return }
@@ -303,6 +309,10 @@ final class PackWorkoutModel {
                     }
                 } else if self.partMeters >= Double(meters) {
                     self.nextRunPart()
+                } else if warned != self.runPosition.index,
+                          Double(meters) - self.partMeters <= VoiceCues.warnMeters {
+                    warned = self.runPosition.index
+                    self.say([VoiceCues.fiftyLeft])
                 }
             }
         }
@@ -409,6 +419,8 @@ final class PackWorkoutModel {
         case .rest, .roundRest: Haptics.play(.rest)
         case .ready: break
         }
+        say(VoiceCues.start(step, after: index > 0 ? steps[index - 1] : nil,
+                            rounds: pack?.intervals?.rounds ?? step.round))
         countdown = step.seconds.map { Countdown(seconds: TimeInterval($0)) }
         if let countdown { schedule(countdown) }
     }
@@ -417,16 +429,22 @@ final class PackWorkoutModel {
         if stepIndex + 1 < steps.count {
             begin(stepIndex + 1)
         } else {
+            say([VoiceCues.circuitDone])
             Task { await finish() }
         }
     }
 
-    /// A tick at 3, 2 and 1, then on to the next step.
+    /// The last seconds counted aloud (with a tick at 3, 2 and 1), then on to the next step.
     private func schedule(_ countdown: Countdown) {
         cancelAlarms()
         guard let end = countdown.endsAt else { return }
         for left in [3.0, 2, 1] where end.addingTimeInterval(-left) > .now {
             alarms.append(CountdownAlarm.after(end.addingTimeInterval(-left)) { Haptics.play(.tick) })
+        }
+        for left in VoiceCues.counts(for: countdown.duration) {
+            let at = end.addingTimeInterval(-TimeInterval(left))
+            guard at > .now, let line = VoiceCues.count(left) else { continue }
+            alarms.append(CountdownAlarm.after(at) { [weak self] in self?.say([line]) })
         }
         alarms.append(CountdownAlarm.after(end) { [weak self] in self?.stepDone() })
     }
@@ -443,6 +461,7 @@ final class PackWorkoutModel {
                 if !self.goalReached, minutes || distance {
                     self.goalReached = true
                     Haptics.play(.goal)
+                    self.say([VoiceCues.goal])
                 }
             }
         }
@@ -468,6 +487,11 @@ final class PackWorkoutModel {
                 ? WorkoutModel.accessDeniedMessage
                 : "The Health workout didn't start. Your time is still being recorded."
         }
+    }
+
+    private func say(_ lines: [VoiceLine]) {
+        guard today.settings.voiceCues, !lines.isEmpty else { return }
+        VoicePlayer.shared.say(lines)
     }
 
     private func cancelAlarms() {

@@ -8,6 +8,8 @@ public struct TrainingSettings: Codable, Hashable, Sendable {
     public var manualDeloadSetOn: Date?
     /// Haptics at 10 seconds left and at the end of rest.
     public var restHaptics: Bool
+    /// The watch says each part of a run or circuit, and when rest ends.
+    public var voiceCues: Bool
     /// Start workout on the watch records a strength training workout in Apple Health.
     /// Off: the watch has no Start button and sets stay in the app.
     public var healthWorkouts: Bool
@@ -19,10 +21,11 @@ public struct TrainingSettings: Codable, Hashable, Sendable {
 
     public init(programStart: Date? = nil, manualDeloadSetOn: Date? = nil, restHaptics: Bool = true,
                 healthWorkouts: Bool = true, rampUps: RampUpSetting = .mainLifts,
-                injuryAreas: [String] = TrainingSettings.defaultInjuryAreas) {
+                injuryAreas: [String] = TrainingSettings.defaultInjuryAreas, voiceCues: Bool = true) {
         self.programStart = programStart
         self.manualDeloadSetOn = manualDeloadSetOn
         self.restHaptics = restHaptics
+        self.voiceCues = voiceCues
         self.healthWorkouts = healthWorkouts
         self.rampUps = rampUps
         self.injuryAreas = injuryAreas
@@ -37,6 +40,7 @@ public struct TrainingSettings: Codable, Hashable, Sendable {
         programStart = try container.decodeIfPresent(Date.self, forKey: .programStart)
         manualDeloadSetOn = try container.decodeIfPresent(Date.self, forKey: .manualDeloadSetOn)
         restHaptics = try container.decodeIfPresent(Bool.self, forKey: .restHaptics) ?? true
+        voiceCues = try container.decodeIfPresent(Bool.self, forKey: .voiceCues) ?? true
         healthWorkouts = try container.decodeIfPresent(Bool.self, forKey: .healthWorkouts) ?? true
         rampUps = (try? container.decodeIfPresent(RampUpSetting.self, forKey: .rampUps)) ?? .mainLifts
         injuryAreas = try container.decodeIfPresent([String].self, forKey: .injuryAreas) ?? Self.defaultInjuryAreas

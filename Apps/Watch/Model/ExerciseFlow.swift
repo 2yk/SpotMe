@@ -424,7 +424,8 @@ final class ExerciseFlow {
     }
 
     private func scheduleRest(_ rest: Countdown) {
-        restAlarm.schedule(rest, haptics: today.settings.restHaptics) { [weak self] in self?.endRest() }
+        restAlarm.schedule(rest, haptics: today.settings.restHaptics,
+                           voice: today.settings.voiceCues) { [weak self] in self?.endRest() }
     }
 
     private func finish(haptic: Bool = true) {
