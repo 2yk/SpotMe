@@ -24,13 +24,13 @@ Four voices, 2 female and 2 male, at least 2 of them Indian English. One file pe
 
 ## Step 2: every line, in the chosen voice
 
-- One file per entry of the `cues` object in `voice/cues.json` (302; `warmup_plain` was added after 7720993, so use the latest): `voice/clips/<key>.m4a`,
+- One file per entry of the `cues` object in `voice/cues.json` (304; `warmup_plain`, `four` and `five` were added after 7720993, so use the latest): `voice/clips/<key>.m4a`,
   the key exactly as written.
 - AAC-LC in `.m4a`, mono, 24 kHz or higher, about 48 kbps.
 - Silence trimmed: under 50 ms at the start, under 150 ms at the end.
 - The same loudness across files: about -14 LUFS, true peak no higher than -1 dB. Very short words measure badly,
   so match those by ear.
-- Lengths: `three`, `two`, `one` under 0.8 s each (they play one second apart); run, walk and cool-down lines under
+- Lengths: `five`, `four`, `three`, `two`, `one` under 0.8 s each (they play one second apart); run, walk and cool-down lines under
   3 s; `move_…` names under 2.5 s.
 
 ## Pronunciation

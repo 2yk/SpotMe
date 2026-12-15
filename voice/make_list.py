@@ -18,6 +18,8 @@ cues = {
     "cooldown_plain": "Cool down.",
     "run_done": "Run done. Well done.",
     # Countdown before a timed part or move ends
+    "five": "Five.",
+    "four": "Four.",
     "three": "Three.",
     "two": "Two.",
     "one": "One.",
