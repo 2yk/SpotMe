@@ -12,6 +12,15 @@ final class VoiceCuesTests: XCTestCase {
         return Set(try XCTUnwrap(json["cues"] as? [String: String]).keys)
     }
 
+    /// Every line of the list has its clip, and every clip its line.
+    func testEveryLineHasAClip() throws {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<5 { root.deleteLastPathComponent() }
+        let files = try FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("voice/clips").path)
+        let clips = Set(files.filter { $0.hasSuffix(".m4a") }.map { String($0.dropLast(4)) })
+        XCTAssertEqual(try listed().symmetricDifference(clips), [])
+    }
+
     private let run = RunIntervals(warmupSec: 600, reps: 6, repMeters: 400, kmh: 10, walkSec: 90, cooldownSec: 300)
 
     func testTheIntervalRun() {

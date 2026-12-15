@@ -69,6 +69,9 @@ targets:
       - Apps/Shared
       # The complication's views, for the debug gallery that screenshots them.
       - Apps/Widgets/StartWorkoutViews.swift
+      # The spoken cues, one clip per line of voice/cues.json.
+      - path: voice/clips
+        excludes: ["manifest.json"]
     dependencies:
       - package: RepCoachCore
       - target: RepCoachWidgets
