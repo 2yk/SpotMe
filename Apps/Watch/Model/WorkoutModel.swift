@@ -574,6 +574,7 @@ final class WorkoutModel {
 
     /// The workout is over, finished or discarded: nothing on screen, nothing counting down, nothing paused.
     private func stopEverything() {
+        VoicePlayer.shared.endWorkout()
         cancelBreak()
         flow?.stop()
         step = nil

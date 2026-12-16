@@ -542,6 +542,7 @@ final class PackWorkoutModel {
     }
 
     private func clear() {
+        VoicePlayer.shared.endWorkout()
         phase = .ready
         pack = nil
         session = nil

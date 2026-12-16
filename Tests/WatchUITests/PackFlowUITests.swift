@@ -125,6 +125,24 @@ final class PackFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start workout"].exists, "The run isn't up to be started")
     }
 
+    /// The controls have a Voice button that mutes the voice for the workout under way. The simulator has no
+    /// headphones, so it starts as "Headphones only".
+    func testTheVoiceCanBeMutedFromTheControls() {
+        let app = launch()
+        tap(row(app, "HIIT 30/30"), "The circuit isn't on Today")
+        tap(app.buttons["Start workout"], "The circuit has no Start on Today")
+        XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: 5), "The circuit didn't start")
+        app.swipeRight()
+        let voice = app.buttons["Voice"]
+        XCTAssertTrue(voice.waitForExistence(timeout: 5), "No Voice button on the controls")
+        XCTAssertEqual(voice.value as? String, "Headphones only")
+        keepScreenshot("W-Voice-controls")
+        voice.tap()
+        XCTAssertEqual(voice.value as? String, "Voice off", "The voice wasn't muted")
+        voice.tap()
+        XCTAssertEqual(voice.value as? String, "Headphones only", "The voice wasn't given back")
+    }
+
     /// The interval run says what to do: a warm up, then each 400 m with a walk after it.
     func testTheIntervalRunCuesEachRep() {
         let app = XCUIApplication()

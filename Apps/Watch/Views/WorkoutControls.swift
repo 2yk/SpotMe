@@ -65,6 +65,7 @@ struct WorkoutControls: View {
                 Text(workout.isPaused ? "Paused" : "\(today.queue.doneCount) of \(today.queue.totalCount) done")
                     .role(.title, workout.isPaused ? Theme.amber : .white)
             }
+            if today.settings.voiceCues { VoiceButton(style: .round) }
         }
         .lineLimit(1)
         .minimumScaleFactor(0.7)

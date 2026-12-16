@@ -172,7 +172,10 @@ private struct PackControls: View {
                 }
                 ControlButton(title: "End", symbol: "xmark", tint: Theme.red) { ending = true }
             }
-            ControlButton(title: "List", symbol: "list.bullet", tint: nil, action: onList)
+            HStack(spacing: pt(6)) {
+                ControlButton(title: "List", symbol: "list.bullet", tint: nil, action: onList)
+                if model.today.settings.voiceCues { VoiceButton(style: .tile) }
+            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Metrics.side)

@@ -76,7 +76,7 @@ struct SettingsScreen: View {
     private func watchGroup(_ haptics: Binding<Bool>, voice: Binding<Bool>) -> some View {
         SpotFormGroup(
             title: "Watch",
-            footnotes: ["Sessions arrive after Finish workout on the watch, even if the phone was out of range. Rest haptics: a tap at 10 seconds left and another when rest is over. Voice cues: the watch says each part of a run or circuit, and when rest ends."]
+            footnotes: ["Sessions arrive after Finish workout on the watch, even if the phone was out of range. Rest haptics: a tap at 10 seconds left and another when rest is over. Voice cues: the watch says each part of a run or circuit, and when rest ends, through headphones only. A Voice button on the watch's controls page mutes it for one workout."]
         ) {
             SpotRow(title: "Apple Watch") { SpotValue(text: watchStatus.text, color: watchStatus.color) }
             SpotRow(title: "Last session in") { SpotValue(text: lastSession, color: Theme.text2) }

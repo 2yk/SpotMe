@@ -119,6 +119,21 @@ final class WorkoutFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Skip rest"].exists)
     }
 
+    // MARK: Voice
+
+    /// The controls page of a list workout has the Voice button too, and it mutes.
+    func testTheListControlsCanMuteTheVoice() {
+        let app = launch(screen: "rest")
+        XCTAssertTrue(app.buttons["Skip rest"].waitForExistence(timeout: 10))
+        app.swipeRight()
+        let voice = app.buttons["Voice"]
+        XCTAssertTrue(voice.waitForExistence(timeout: 5), "No Voice button on the controls")
+        voice.tap()
+        XCTAssertEqual(voice.value as? String, "Voice off", "The voice wasn't muted")
+        voice.tap()
+        XCTAssertNotEqual(voice.value as? String, "Voice off", "The voice wasn't given back")
+    }
+
     // MARK: Pause
 
     /// Pause stops the workout's clock and heart rate, never a running rest: it keeps counting.
