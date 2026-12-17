@@ -629,7 +629,16 @@
           "group": "Run · Tempo",
           "note": "10 min easy warmup · 15 min at 9.0–9.5 km/h · 5 min easy cool down.",
           "display": "30 min",
-          "kind": "checklist"
+          "kind": "checklist",
+          "runIntervals": {
+            "warmupSec": 600,
+            "reps": 1,
+            "repSec": 900,
+            "kmh": 9.0,
+            "maxKmh": 9.5,
+            "walkSec": 0,
+            "cooldownSec": 300
+          }
         },
         {
           "name": "Warmup",
@@ -1049,7 +1058,15 @@
           "group": "Run · Long",
           "note": "Easy, HR 132–143. 10 min easy warmup · 5 km, building to 7 km · 5 min easy cool down.",
           "display": "5 km",
-          "kind": "checklist"
+          "kind": "checklist",
+          "runIntervals": {
+            "warmupSec": 600,
+            "reps": 1,
+            "repMeters": 5000,
+            "target": "HR 132–143",
+            "walkSec": 0,
+            "cooldownSec": 300
+          }
         },
         {
           "name": "Warmup",

@@ -53,7 +53,7 @@ final class PackFlowUITests: XCTestCase {
         tap(app.buttons["Indoor"], "No Indoor switch")
         XCTAssertTrue(app.buttons["Indoor"].isSelected)
         tap(app.buttons["Start workout"], "No Start")
-        XCTAssertTrue(app.staticTexts["pack-elapsed"].waitForExistence(timeout: 5), "The run didn't start")
+        XCTAssertTrue(app.staticTexts["countdown"].waitForExistence(timeout: 5), "The run didn't start")
     }
 
     /// A strength pack of the user's on the day is not a workout of its own: its exercises are in the day's list.
@@ -91,7 +91,7 @@ final class PackFlowUITests: XCTestCase {
         XCTAssertTrue(header(app, "Long Run").exists, "The run isn't the day's first session")
         keepScreenshot("W-Run-up")
         app.buttons["Start workout"].tap()
-        XCTAssertTrue(app.staticTexts["pack-elapsed"].waitForExistence(timeout: 5), "The run didn't start")
+        XCTAssertTrue(app.staticTexts["countdown"].waitForExistence(timeout: 5), "The run didn't start")
 
         app.swipeRight()
         keepScreenshot("W-Run-controls")
@@ -100,7 +100,7 @@ final class PackFlowUITests: XCTestCase {
         XCTAssertTrue(carryOn.waitForExistence(timeout: 5), "Today doesn't offer the run that's recording")
         keepScreenshot("W-Run-recording")
         carryOn.tap()
-        XCTAssertTrue(app.staticTexts["pack-elapsed"].waitForExistence(timeout: 5), "Not back on the run")
+        XCTAssertTrue(app.staticTexts["countdown"].waitForExistence(timeout: 5), "Not back on the run")
 
         finishFromControls(app)
         XCTAssertTrue(header(app, "Calisthenics C").waitForExistence(timeout: 5), "The next session isn't up")
@@ -125,8 +125,8 @@ final class PackFlowUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start workout"].exists, "The run isn't up to be started")
     }
 
-    /// The controls have a Voice button that mutes the voice for the workout under way. The simulator has no
-    /// headphones, so it starts as "Headphones only".
+    /// The controls have a Voice button that mutes the voice for the workout under way. What it says when not
+    /// muted depends on whether a line has found headphones, which the simulator has none of.
     func testTheVoiceCanBeMutedFromTheControls() {
         let app = launch()
         tap(row(app, "HIIT 30/30"), "The circuit isn't on Today")
@@ -135,12 +135,36 @@ final class PackFlowUITests: XCTestCase {
         app.swipeRight()
         let voice = app.buttons["Voice"]
         XCTAssertTrue(voice.waitForExistence(timeout: 5), "No Voice button on the controls")
-        XCTAssertEqual(voice.value as? String, "Headphones only")
         keepScreenshot("W-Voice-controls")
         voice.tap()
         XCTAssertEqual(voice.value as? String, "Voice off", "The voice wasn't muted")
         voice.tap()
-        XCTAssertEqual(voice.value as? String, "Headphones only", "The voice wasn't given back")
+        XCTAssertNotEqual(voice.value as? String, "Voice off", "The voice wasn't given back")
+    }
+
+    /// The tempo run is a warm up, the run and a cool down, each with its time running down.
+    func testTheTempoRunCountsDownEachPart() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "YES", "-day", "thursday", "-fresh", "YES", "-weeks", "0"]
+        app.launch()
+        tap(app.buttons["Start workout"], "No Start for the run")
+        let says = { (text: String) in
+            app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", text)).firstMatch.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(says("Warm up"), "The run didn't start with its warm up")
+        XCTAssertTrue(says("Then 15 min"), "The warm up doesn't say what comes")
+        let clock = app.staticTexts["countdown"]
+        XCTAssertTrue(clock.waitForExistence(timeout: 5), "No countdown")
+        let before = clock.label
+        sleep(3)
+        XCTAssertLessThan(clock.label, before, "The time isn't running down")
+        tap(app.buttons["Start run"], "The warm up can't be cut short")
+        XCTAssertTrue(says("Run"), "No run")
+        tap(app.buttons["Next"], "The run can't be ended by hand")
+        XCTAssertTrue(says("Cool down"), "No cool down")
+        tap(app.buttons["Next"], "The cool down can't be ended by hand")
+        XCTAssertTrue(says("15 min done"), "Nothing says the run is done")
+        finishFromControls(app)
     }
 
     /// The interval run says what to do: a warm up, then each 400 m with a walk after it.

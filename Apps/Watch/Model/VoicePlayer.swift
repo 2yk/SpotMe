@@ -14,60 +14,49 @@ final class VoicePlayer {
 
     /// Muted from the controls page. Lasts until the workout ends.
     private(set) var muted = false
-    /// The watch is playing to headphones (wired or Bluetooth), as of the last look.
-    private(set) var headphones = false
+    /// Whether the last line found headphones to play to; nil before there has been one.
+    private(set) var reached: Bool?
 
     @ObservationIgnored private var speaking: Task<Void, Never>?
     @ObservationIgnored private var player: AVAudioPlayer?
     @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
 
     private static let headphonePorts: Set<AVAudioSession.Port> = [.headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE]
-    private static let log = Logger(subsystem: "com.yeshu.RepCoach", category: "voice")
 
-    private init() {
-        refreshRoute()
-        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil,
-                                               queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.refreshRoute() }
-        }
-    }
-
-    /// Looks at where the watch is playing to now.
-    func refreshRoute() {
-        let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
-        let now = outputs.contains { Self.headphonePorts.contains($0.portType) }
-        if now != headphones {
-            Self.log.info("Output now \(outputs.map(\.portType.rawValue).joined(separator: ","), privacy: .public)")
-        }
-        headphones = now
-    }
+    private init() {}
 
     func toggleMute() {
         muted.toggle()
+        VoiceLog.note(muted ? "muted" : "unmuted")
         if muted { stop() }
     }
 
     /// A workout ended: the next one starts with the voice on.
     func endWorkout() {
         muted = false
+        reached = nil
     }
 
-    func say(_ lines: [VoiceLine]) {
-        // Checked as the line is due, so a line scheduled before the mute or before the headphones came off
-        // stays unsaid.
-        refreshRoute()
-        guard !muted, headphones else { return }
+    /// Says `lines`, then holds the sound for `holding` seconds: what follows within that doesn't stop and start
+    /// an audiobook again.
+    func say(_ lines: [VoiceLine], holding: TimeInterval = 1.5) {
+        guard !muted else { return }
         silence()
+        let keys = lines.map(\.key).joined(separator: "+")
         speaking = Task { [weak self] in
             self?.duck(true)
+            guard await self?.reachHeadphones(for: keys) == true else {
+                // A line cut off by the next one leaves the session to it.
+                if !Task.isCancelled { self?.duck(false) }
+                return
+            }
             for line in lines {
                 guard !Task.isCancelled else { return }
                 await self?.play(line)
             }
             // Held a moment before the sound is given back: the lines of a countdown come a second apart, and an
             // audiobook would stop and start between each.
-            try? await Task.sleep(for: .seconds(1.5))
-            // A line cut off by the next one leaves the music down for it.
+            try? await Task.sleep(for: .seconds(holding))
             guard !Task.isCancelled else { return }
             self?.duck(false)
         }
@@ -86,11 +75,35 @@ final class VoicePlayer {
         synthesizer.stopSpeaking(at: .immediate)
     }
 
+    /// Waits for the watch to be playing to headphones. With AirPods on the watch and the iPhone, watchOS can
+    /// list only the watch's speaker for a moment after the session opens, so it gets two seconds.
+    private func reachHeadphones(for keys: String) async -> Bool {
+        var outputs: [AVAudioSessionPortDescription] = []
+        for tenth in 0...20 {
+            outputs = AVAudioSession.sharedInstance().currentRoute.outputs
+            if outputs.contains(where: { Self.headphonePorts.contains($0.portType) }) {
+                reached = true
+                VoiceLog.note("\(keys): said, \(Self.names(outputs)) after \(tenth * 100) ms")
+                return true
+            }
+            guard tenth < 20 else { break }
+            try? await Task.sleep(for: .milliseconds(100))
+            if Task.isCancelled { return false }
+        }
+        reached = false
+        VoiceLog.note("\(keys): silent, only \(Self.names(outputs))")
+        return false
+    }
+
+    private static func names(_ outputs: [AVAudioSessionPortDescription]) -> String {
+        outputs.isEmpty ? "no output" : outputs.map(\.portType.rawValue).joined(separator: ",")
+    }
+
     private func play(_ line: VoiceLine) async {
         if let url = Bundle.main.url(forResource: line.key, withExtension: "m4a"),
            let clip = try? AVAudioPlayer(contentsOf: url) {
             player = clip
-            clip.play()
+            if !clip.play() { VoiceLog.note("\(line.key): the clip didn't play") }
             try? await Task.sleep(for: .seconds(clip.duration + 0.15))
         } else {
             synthesizer.speak(AVSpeechUtterance(string: line.words))
@@ -113,7 +126,7 @@ final class VoicePlayer {
                 try session.setActive(false, options: .notifyOthersOnDeactivation)
             }
         } catch {
-            Self.log.error("Audio session: \(error.localizedDescription)")
+            VoiceLog.note("Audio session: \(error.localizedDescription)")
         }
     }
 }

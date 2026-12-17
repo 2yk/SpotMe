@@ -49,6 +49,12 @@ public enum VoiceCues {
         }
     }
 
+    /// Said ten seconds before a timed part of a run ends, ahead of the count: a run coming up is worth
+    /// getting ready for.
+    public static func warning(before next: RunPart?) -> [VoiceLine] {
+        next?.kind == .run ? [tenLeft, getReady] : [tenLeft]
+    }
+
     /// A part of a run starting, in a run of `reps` reps. A recorded line that names a time is only used for
     /// that time.
     public static func start(_ part: RunPart, of reps: Int) -> VoiceLine {
@@ -57,7 +63,10 @@ public enum VoiceCues {
             part.seconds == 600 ? VoiceLine("warmup", "Warm up. Ten minutes, easy.")
                 : VoiceLine("warmup_plain", "Warm up.")
         case .run:
-            if part.rep == reps {
+            // A run of one stretch has no number to say.
+            if reps <= 1 {
+                go
+            } else if part.rep == reps {
                 VoiceLine("run_6_of_6", "Last run. Go.")
             } else if reps == 6 {
                 VoiceLine("run_\(part.rep)_of_6", "Run \(part.rep) of 6. Go.")

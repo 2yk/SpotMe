@@ -126,8 +126,14 @@ final class PackWorkoutModel {
         pausedFor = 0
         movesDone = 0
         goalReached = false
-        if done.kind == .intervals { begin(0) } else { watchGoal() }
-        if let reps = done.runReps { startReps(reps) }
+        if done.kind == .intervals {
+            begin(0)
+        } else if let reps = done.runReps {
+            startReps(reps)
+        } else {
+            countDownGoal()
+            watchGoal()
+        }
         keepTime()
         startHealth(done)
     }
@@ -156,6 +162,7 @@ final class PackWorkoutModel {
     /// The step ran out, or Done on a counted move.
     func stepDone() {
         if !runParts.isEmpty { return nextRunPart() }
+        if pack?.kind == .cardio { return reachGoal() }
         // A move done each side counts once both are.
         if step?.phase == .work, step?.side != 1 {
             movesDone += 1
@@ -299,13 +306,13 @@ final class PackWorkoutModel {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard let self, self.isRunning else { return }
-                guard !self.isPaused, let part = self.runPart, let meters = part.meters,
-                      self.countdown == nil else { continue }
+                guard !self.isPaused, let part = self.runPart else { continue }
+                // Where the part began, for its distance and pace, once the watch has any to give.
+                if self.runPosition.startMeters == nil { self.runPosition.startMeters = self.health.distance }
+                guard let meters = part.meters, self.countdown == nil else { continue }
                 if self.runPosition.startMeters == nil {
-                    if let now = self.health.distance {
-                        self.runPosition.startMeters = now
-                    } else if self.partSeconds() >= 30 {
-                        self.time(RunPart(kind: .run, rep: part.rep, seconds: reps.repSeconds))
+                    if self.partSeconds() >= 30, let seconds = reps.repSeconds {
+                        self.time(RunPart(kind: .run, rep: part.rep, seconds: seconds))
                     }
                 } else if self.partMeters >= Double(meters) {
                     self.nextRunPart()
@@ -403,7 +410,10 @@ final class PackWorkoutModel {
             return false
         }
         recallRun(of: found)
-        watchGoal()
+        if runParts.isEmpty {
+            countDownGoal()
+            watchGoal()
+        }
         keepTime()
         return true
     }
@@ -434,10 +444,17 @@ final class PackWorkoutModel {
         }
     }
 
-    /// The last seconds counted aloud (with a tick at 3, 2 and 1), then on to the next step.
+    /// A warning ten seconds out (for a run, not a circuit's moves), the last seconds counted aloud (with a tick
+    /// at 3, 2 and 1), then on to the next step.
     private func schedule(_ countdown: Countdown) {
         cancelAlarms()
         guard let end = countdown.endsAt else { return }
+        let warnAt = end.addingTimeInterval(-10)
+        if !switchWarning.isEmpty, countdown.duration >= 15, warnAt > .now {
+            let lines = switchWarning
+            // Held until the count, so that an audiobook pauses once for the switch.
+            alarms.append(CountdownAlarm.after(warnAt) { [weak self] in self?.say(lines, holding: 6) })
+        }
         for left in [3.0, 2, 1] where end.addingTimeInterval(-left) > .now {
             alarms.append(CountdownAlarm.after(end.addingTimeInterval(-left)) { Haptics.play(.tick) })
         }
@@ -449,20 +466,51 @@ final class PackWorkoutModel {
         alarms.append(CountdownAlarm.after(end) { [weak self] in self?.stepDone() })
     }
 
-    /// One haptic when the time or distance goal is reached; the session carries on.
+    /// What to say ten seconds before the clock on screen runs out.
+    private var switchWarning: [VoiceLine] {
+        if !runParts.isEmpty {
+            let next = runPosition.index + 1
+            return VoiceCues.warning(before: runParts.indices.contains(next) ? runParts[next] : nil)
+        }
+        return pack?.kind == .cardio ? [VoiceCues.tenLeft] : []
+    }
+
+    /// A goal in minutes runs down on screen, counted out at the end.
+    private func countDownGoal() {
+        guard let minutes = pack?.goalMinutes else { return }
+        let seconds = TimeInterval(minutes * 60)
+        let gone = elapsed()
+        guard gone < seconds else {
+            goalReached = true
+            return
+        }
+        let clock = Countdown(seconds: seconds, from: .now.addingTimeInterval(-gone))
+        countdown = clock
+        schedule(clock)
+        if isPaused {
+            cancelAlarms()
+            countdown?.pause()
+        }
+    }
+
+    private func reachGoal() {
+        cancelAlarms()
+        countdown = nil
+        guard !goalReached else { return }
+        goalReached = true
+        Haptics.play(.goal)
+        say([VoiceCues.goal])
+    }
+
+    /// One haptic when the distance goal is reached; the session carries on. A goal in minutes has its own clock.
     private func watchGoal() {
         goalWatch?.cancel()
         goalWatch = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, self.isRunning, let pack = self.pack else { return }
-                let minutes = pack.goalMinutes.map { self.elapsed() >= Double($0 * 60) } ?? false
                 let distance = pack.goalKm.map { (self.health.distance ?? 0) >= $0 * 1000 } ?? false
-                if !self.goalReached, minutes || distance {
-                    self.goalReached = true
-                    Haptics.play(.goal)
-                    self.say([VoiceCues.goal])
-                }
+                if distance { self.reachGoal() }
             }
         }
     }
@@ -489,9 +537,9 @@ final class PackWorkoutModel {
         }
     }
 
-    private func say(_ lines: [VoiceLine]) {
+    private func say(_ lines: [VoiceLine], holding: TimeInterval = 1.5) {
         guard today.settings.voiceCues, !lines.isEmpty else { return }
-        VoicePlayer.shared.say(lines)
+        VoicePlayer.shared.say(lines, holding: holding)
     }
 
     private func cancelAlarms() {

@@ -15,7 +15,7 @@ final class RunIntervalsTests: XCTestCase {
         XCTAssertEqual(run.summary, "6 × 400 m")
         XCTAssertEqual(reps.paceSecPerKm, 360)
         XCTAssertEqual(reps.repSeconds, 144)
-        XCTAssertNil(plan.planPacks().runs["thursday"]?.runIntervals)
+        XCTAssertNil(plan.planPacks().runs["sunday"]?.runIntervals, "A walk is one stretch with no parts")
     }
 
     func testOutdoorsARepIsADistance() throws {
@@ -34,6 +34,40 @@ final class RunIntervalsTests: XCTestCase {
         let parts = try XCTUnwrap(try tuesdaysRun().runIntervals).parts(indoors: true)
 
         XCTAssertEqual(parts[1], RunPart(kind: .run, rep: 1, seconds: 144))
+    }
+
+    func testTheTempoRunIsTimedInItsThreeParts() throws {
+        let run = try XCTUnwrap(plan.planPacks().runs["thursday"])
+        let reps = try XCTUnwrap(run.runReps)
+
+        XCTAssertEqual(reps.parts(indoors: false), [RunPart(kind: .warmUp, seconds: 600),
+                                                    RunPart(kind: .run, rep: 1, seconds: 900),
+                                                    RunPart(kind: .coolDown, seconds: 300)])
+        XCTAssertEqual(reps.parts(indoors: true), reps.parts(indoors: false), "Time is time on a treadmill too")
+        XCTAssertEqual(reps.title, "15 min")
+        XCTAssertEqual(run.summary, "30 min", "The whole run is still what the list says")
+    }
+
+    func testTheLongRunsMiddleIsADistanceWithNoSpeed() throws {
+        let run = try XCTUnwrap(plan.planPacks().runs["saturday"])
+        let reps = try XCTUnwrap(run.runReps)
+
+        for indoors in [false, true] {
+            XCTAssertEqual(reps.parts(indoors: indoors)[1], RunPart(kind: .run, rep: 1, meters: 5000))
+        }
+        XCTAssertNil(reps.repSeconds)
+        XCTAssertEqual(reps.title, "5 km")
+        XCTAssertEqual(reps.target, "HR 132–143")
+        XCTAssertEqual(run.summary, "5 km")
+    }
+
+    func testEachSwitchIsAnnouncedBeforeItComes() {
+        let run = RunPart(kind: .run, rep: 1, seconds: 900)
+        XCTAssertEqual(VoiceCues.warning(before: run).map(\.words), ["Ten seconds.", "Get ready."])
+        XCTAssertEqual(VoiceCues.warning(before: RunPart(kind: .coolDown, seconds: 300)).map(\.words),
+                       ["Ten seconds."])
+        XCTAssertEqual(VoiceCues.warning(before: nil).map(\.words), ["Ten seconds."], "The end of the run")
+        XCTAssertEqual(VoiceCues.start(run, of: 1).words, "Go.", "One stretch has no number")
     }
 
     func testARunSwitchedToSomethingElseHasNoReps() throws {

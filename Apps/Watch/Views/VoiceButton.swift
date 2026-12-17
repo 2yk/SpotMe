@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Mutes or unmutes the voice for the workout under way. Not shown when Voice cues is off on the iPhone.
-/// Without headphones the voice is silent whatever this says, and the icon says so (a tile says it in words).
+/// Once a line has found no headphones to play to, the icon says so (a tile says it in words).
 struct VoiceButton: View {
     enum Style { case round, tile }
 
@@ -18,22 +18,21 @@ struct VoiceButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Voice")
         .accessibilityValue(title)
-        .onAppear { voice.refreshRoute() }
     }
 
     private var title: String {
         if voice.muted { return "Voice off" }
-        return voice.headphones ? "Voice on" : "Headphones only"
+        return voice.reached == false ? "No headphones" : "Voice on"
     }
 
     private var symbol: String {
         if voice.muted { return "speaker.slash.fill" }
-        return voice.headphones ? "speaker.wave.2.fill" : "headphones"
+        return voice.reached == false ? "headphones" : "speaker.wave.2.fill"
     }
 
     private var tint: Color {
         if voice.muted { return Theme.amber }
-        return voice.headphones ? Theme.volt : Theme.text2
+        return voice.reached == false ? Theme.text2 : Theme.volt
     }
 
     /// A small round button, for a header with no room for a label. The state is in the icon.

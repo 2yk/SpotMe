@@ -65,7 +65,8 @@ public struct Pack: Codable, Hashable, Identifiable, Sendable {
     public var summary: String {
         switch kind {
         case .cardio:
-            if let runReps { return runReps.title }
+            // One stretch is still "30 min" or "5 km", as the plan puts it.
+            if let runReps, runReps.reps > 1 { return runReps.title }
             if let goalKm { return "\(Format.weight(goalKm)) km" }
             if let goalMinutes { return "\(goalMinutes) min" }
             return activity?.records ?? "Cardio"

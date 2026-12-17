@@ -55,7 +55,7 @@ private struct PackReadyView: View {
 extension Pack {
     /// A cardio session's target: "Goal 5 km".
     var goalText: String {
-        if let runReps { return runReps.title }
+        if let runReps, runReps.reps > 1 { return runReps.title }
         if let km = goalKm { return "Goal \(Format.weight(km)) km" }
         if let minutes = goalMinutes { return "Goal \(minutes) min" }
         return "No goal"
@@ -261,7 +261,7 @@ private struct CardioLiveView: View {
 
     var body: some View {
         VStack(spacing: pt(4)) {
-            PackElapsed(role: .timer)
+            GoalClock()
             if let pack = model.pack, pack.goalMinutes != nil || pack.goalKm != nil {
                 GoalBar(pack: pack)
             }
@@ -289,6 +289,37 @@ private struct CardioLiveView: View {
         }
         .screenColumn()
         .barTitle(model.pack?.name ?? "", model.isPaused ? Theme.amber : Theme.volt)
+    }
+}
+
+/// What is left of a goal, running down: of the minutes as a countdown, of the kilometres as what there is still
+/// to cover. With no goal, or past it, the time so far.
+private struct GoalClock: View {
+    @Environment(PackWorkoutModel.self) private var model
+    @Environment(HealthWorkout.self) private var health
+
+    var body: some View {
+        if let countdown = model.countdown {
+            CountdownDigits(countdown: countdown)
+        } else if let km = model.pack?.goalKm, km * 1000 > (health.distance ?? 0) {
+            DistanceLeft(meters: km * 1000 - (health.distance ?? 0))
+        } else {
+            PackElapsed(role: .timer)
+        }
+    }
+}
+
+/// "4.62 km", or under a kilometre "240 m": to the next ten metres, since the distance arrives in steps.
+private struct DistanceLeft: View {
+    let meters: Double
+
+    var body: some View {
+        let metres = Int((max(0, meters) / 10).rounded(.up)) * 10
+        Text(metres >= 1000 ? String(format: "%.2f km", Double(metres) / 1000) : "\(metres) m")
+            .role(.timer, .white, single: true)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .accessibilityIdentifier("distance-left")
     }
 }
 
@@ -426,7 +457,7 @@ private struct IntervalsLiveView: View {
     }
 }
 
-/// A run in reps: what to do now, how much of it is left and what comes next. The line round the edge runs down
+/// A run in parts: what to do now, how much of it is left and what comes next. The line round the edge runs down
 /// with the time or the distance.
 private struct RunRepsLiveView: View {
     @Environment(PackWorkoutModel.self) private var model
@@ -480,11 +511,7 @@ private struct RunRepsLiveView: View {
         if let countdown = model.countdown {
             CountdownDigits(countdown: countdown)
         } else if let meters = model.runPart?.meters {
-            // To the next ten metres: the distance arrives in steps.
-            Text("\(Int((max(0, Double(meters) - model.partMeters) / 10).rounded(.up)) * 10) m")
-                .role(.timer, .white, single: true)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
+            DistanceLeft(meters: Double(meters) - model.partMeters)
         } else {
             PackElapsed(role: .timer)
         }
@@ -497,7 +524,7 @@ private struct RunRepsLiveView: View {
         guard let part = model.runPart else { return "Done" }
         return switch part.kind {
         case .warmUp: "Warm up"
-        case .run: "Run \(part.rep) of \(reps?.reps ?? part.rep)"
+        case .run: (reps?.reps ?? 1) > 1 ? "Run \(part.rep) of \(reps?.reps ?? part.rep)" : "Run"
         case .walk: "Walk"
         case .coolDown: "Cool down"
         }
@@ -508,10 +535,7 @@ private struct RunRepsLiveView: View {
         guard let part = model.runPart else { return "\(reps.title) done" }
         switch part.kind {
         case .warmUp: return "Then \(reps.title)"
-        case .run:
-            return model.activity == .indoorRun
-                ? "Treadmill \(Format.weight(reps.kmh)) km/h"
-                : "Target \(pace(reps.paceSecPerKm)) /km"
+        case .run: return reps.target ?? speed(reps)
         case .walk: return "Next: run \(part.rep + 1) of \(reps.reps)"
         case .coolDown: return "Easy"
         }
@@ -520,7 +544,8 @@ private struct RunRepsLiveView: View {
     /// Heart rate and distance; in a rep outdoors, the rep's own pace once there is enough to go on.
     private func detail(at date: Date) -> String {
         var parts: [String] = []
-        if model.runPart?.meters != nil, model.partMeters >= 50,
+        // The wrist's distance on a treadmill is too rough for a pace.
+        if model.runPart?.kind == .run, model.activity != .indoorRun, model.partMeters >= 50,
            let now = Format.pace(seconds: model.partSeconds(at: date), meters: model.partMeters) {
             parts.append("Now \(now) /km")
         } else if let distance = health.distance {
@@ -530,13 +555,26 @@ private struct RunRepsLiveView: View {
         return parts.joined(separator: " · ")
     }
 
-    private func pace(_ seconds: Int) -> String {
-        String(format: "%d:%02d", seconds / 60, seconds % 60)
+    /// The speed for the treadmill, the pace for the road; a range when the plan gives one.
+    private func speed(_ reps: RunIntervals) -> String {
+        guard let kmh = reps.kmh else { return "Easy" }
+        if model.activity == .indoorRun {
+            let top = reps.maxKmh.map { "–\(Format.weight($0))" } ?? ""
+            return "Treadmill \(Format.weight(kmh))\(top) km/h"
+        }
+        // The faster speed is the shorter pace, so it comes first.
+        guard let fastest = reps.maxKmh else { return "Target \(pace(kmh)) /km" }
+        return "\(pace(fastest))–\(pace(kmh)) /km"
+    }
+
+    private func pace(_ kmh: Double) -> String {
+        let seconds = Int((3600 / kmh).rounded())
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
     @ViewBuilder private var action: some View {
         if model.runPart?.kind == .warmUp {
-            Button("Start reps") { model.nextRunPart() }
+            Button((reps?.reps ?? 1) > 1 ? "Start reps" : "Start run") { model.nextRunPart() }
                 .buttonStyle(PrimaryButtonStyle(height: 38))
         } else if model.runPart == nil {
             Button("Finish") { Task { await model.finish() } }

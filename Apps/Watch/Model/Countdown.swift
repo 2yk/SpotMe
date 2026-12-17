@@ -64,7 +64,8 @@ final class CountdownAlarm {
         if haptics || voice, warning > .now {
             tasks.append(Self.after(warning) {
                 if haptics { Haptics.play(.restWarning) }
-                if voice { VoicePlayer.shared.say([VoiceCues.tenLeft]) }
+                // Held until the count, so that an audiobook pauses once.
+                if voice { VoicePlayer.shared.say([VoiceCues.tenLeft], holding: 6) }
             })
         }
         for left in VoiceCues.counts(for: countdown.duration) where voice {
