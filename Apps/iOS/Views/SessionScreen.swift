@@ -112,7 +112,7 @@ struct SessionScreen: View {
                 .map { today.planEdits.combined($0, planned: today.planPacks).items }
             : session.packId.flatMap {
                 (today.planEdits.packs[$0] ?? today.planPacks.pack($0)
-                    ?? today.planEdits.planList($0, plan: today.editedPlan, planned: today.planPacks))?.items
+                    ?? today.planEdits.namedList($0, plan: today.editedPlan, planned: today.planPacks))?.items
             }
         var used = Set<PersistentIdentifier>()
         var done: [Done] = []

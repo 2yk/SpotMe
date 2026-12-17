@@ -1,7 +1,7 @@
 import SwiftUI
 import RepCoachCore
 
-/// Add workout: a new run or other cardio, HIIT, core or strength pack, or a ready-made circuit to start from.
+/// Add workout: a new run or other cardio, HIIT, core or strength pack, or a ready-made one to start from.
 /// From a day on Plan, also one of yours or one of the plan's packs that isn't on the day.
 struct AddPackSheet: View {
     @Environment(TodayModel.self) private var today
@@ -46,16 +46,8 @@ struct AddPackSheet: View {
                             }
                         }
                     }
-                    DepthSection(title: "Ready-made") {
-                        ForEach(Pack.starters) { starter in
-                            row(starter) {
-                                var copy = starter
-                                copy.id = ""
-                                draft = copy
-                            }
-                            if starter.id != Pack.starters.last?.id { DepthDivider() }
-                        }
-                    }
+                    readyMade("Ready-made workouts", today.readyWorkouts)
+                    readyMade("Ready-made circuits", Pack.starters)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 76)
@@ -66,6 +58,20 @@ struct AddPackSheet: View {
         }
         .background(Theme.sheet)
         .sheetSurface()
+    }
+
+    /// Each opens in the editor as a new pack, to change or put on a day.
+    private func readyMade(_ title: String, _ packs: [Pack]) -> some View {
+        DepthSection(title: title) {
+            ForEach(packs) { pack in
+                row(pack) {
+                    var copy = pack
+                    copy.id = ""
+                    draft = copy
+                }
+                if pack.id != packs.last?.id { DepthDivider() }
+            }
+        }
     }
 
     private func row(_ pack: Pack, name: String? = nil, detail: String? = nil,

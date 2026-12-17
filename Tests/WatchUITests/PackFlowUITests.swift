@@ -78,9 +78,9 @@ final class PackFlowUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "YES", "-day", "monday", "-fresh", "YES", "-weeks", "0"]
         app.launch()
-        pick(app, "Weights", "Weights B")
+        pick(app, "Weights", "Legs & Glutes")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'All of Monday'")).firstMatch
-            .waitForExistence(timeout: 5), "Weights B didn't take Today")
+            .waitForExistence(timeout: 5), "Tuesday's weights didn't take Today")
         keepScreenshot("W-Other-day-list")
         tap(app.buttons["Start workout"], "No Start workout")
         XCTAssertTrue(app.buttons["Log set"].waitForExistence(timeout: 5) || app.buttons["Done"].exists,
@@ -90,6 +90,19 @@ final class PackFlowUITests: XCTestCase {
         app.launch()
         pick(app, "Runs & walks", "Tempo Run")
         XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 5), "No ready screen for the run")
+    }
+
+    /// A ready-made workout is logged like any list.
+    func testAReadyWorkoutIsLoggedSetBySet() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "YES", "-day", "monday", "-fresh", "YES", "-weeks", "0"]
+        app.launch()
+        pick(app, "Push Pull Legs", "Push")
+        keepScreenshot("W-Push-list")
+        tap(app.buttons["Start workout"], "No Start workout for Push")
+        tap(app.buttons["Done"], "No warmup to tick off")
+        tap(app.buttons["Log set"], "No set to log")
+        XCTAssertTrue(app.buttons["Skip rest"].waitForExistence(timeout: 5), "No rest after the set")
     }
 
     /// While a list's workout records there is no way off it, to the gym workout or another day.

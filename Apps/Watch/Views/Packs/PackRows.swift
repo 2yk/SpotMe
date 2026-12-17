@@ -7,6 +7,8 @@ struct PackRow: View {
     var done = false
     /// In place of the pack's own icon.
     var symbol: String?
+    /// In place of the pack's size.
+    var detail: String?
 
     var body: some View {
         HStack(spacing: pt(7)) {
@@ -20,7 +22,7 @@ struct PackRow: View {
                     .role(.row, done ? Theme.text2 : .white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Text(pack.summary).role(.detail, Theme.text2).lineLimit(1).minimumScaleFactor(0.8)
+                Text(detail ?? pack.summary).role(.detail, Theme.text2).lineLimit(1).minimumScaleFactor(0.8)
             }
             Spacer(minLength: 0)
             if done {
@@ -34,7 +36,7 @@ struct PackRow: View {
         .surface()
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(pack.name), \(pack.summary)\(done ? ", done" : "")")
+        .accessibilityLabel("\(pack.name), \(detail ?? pack.summary)\(done ? ", done" : "")")
     }
 }
 
@@ -118,8 +120,10 @@ private struct ShelfList: View {
                 ForEach(shelf.packs) { pack in
                     Button { onPick(pack) } label: {
                         // A list of exercises wears its kind's icon: a day's own and another's look alike here.
+                        // A renamed list of the plan's says which it was: "Weights A · 9 exercises".
                         PackRow(pack: pack, done: done.contains(pack.id),
-                                symbol: pack.kind == .strength ? shelf.category.symbol : nil)
+                                symbol: pack.kind == .strength ? shelf.category.symbol : nil,
+                                detail: pack.kind == .strength ? pack.note.map { "\($0) · \(pack.summary)" } : nil)
                     }
                     .buttonStyle(RowButtonStyle())
                 }
@@ -136,6 +140,9 @@ private extension WorkoutShelf.Category {
     var symbol: String {
         switch self {
         case .weights: "dumbbell.fill"
+        case .splits: "figure.strengthtraining.traditional"
+        case .muscles: "figure.arms.open"
+        case .fullBody: "figure.cross.training"
         case .calisthenics: "figure.strengthtraining.functional"
         case .runs: "figure.run"
         case .circuits: "bolt.fill"
@@ -146,7 +153,7 @@ private extension WorkoutShelf.Category {
 
     var tint: Color {
         switch self {
-        case .weights, .calisthenics: Theme.volt
+        case .weights, .splits, .muscles, .fullBody, .calisthenics: Theme.volt
         case .runs, .cardio: Theme.ice
         case .circuits: Theme.ember
         case .recovery: Theme.mint

@@ -3,11 +3,14 @@ import Foundation
 /// Every workout there is to start, whatever the day, by kind of training: "All workouts" on the watch.
 public struct WorkoutShelf: Equatable, Identifiable, Sendable {
     public enum Category: String, CaseIterable, Sendable {
-        case weights, calisthenics, runs, circuits, cardio, recovery
+        case weights, splits, muscles, fullBody, calisthenics, runs, circuits, cardio, recovery
 
         public var title: String {
             switch self {
             case .weights: "Weights"
+            case .splits: "Push Pull Legs"
+            case .muscles: "By muscle"
+            case .fullBody: "Full body"
             case .calisthenics: "Calisthenics"
             case .runs: "Runs & walks"
             case .circuits: "HIIT & core"
@@ -18,9 +21,20 @@ public struct WorkoutShelf: Equatable, Identifiable, Sendable {
     }
 
     public var category: Category
-    /// The plan's first, then the user's own, then the ready-made ones.
+    /// The plan's and the ready-made ones, then the user's own.
     public var packs: [Pack]
     public var id: Category { category }
+}
+
+extension PlanDay {
+    /// What the day's list is called in All workouts. "Weights A" says nothing about the workout, so the plan's
+    /// weights go by what they train; "Legs" alone is the Push Pull Legs one, and the plan's also works the glutes.
+    public var listName: String {
+        let parts = focus.components(separatedBy: " · ")
+        guard parts[0].hasPrefix("Weights"), parts.count > 1 else { return parts[0] }
+        let trains = parts.dropFirst().joined(separator: " · ")
+        return trains == "Legs" ? "Legs & Glutes" : trains
+    }
 }
 
 extension Pack {
@@ -43,30 +57,37 @@ extension Pack {
 }
 
 extension PlanEdits {
-    /// The list of exercises of the plan day that `id` names, as a pack; nil for any other id. `plan` is the plan as
-    /// the user has it, without its runs.
-    public func planList(_ id: String, plan: Plan, planned: PlanPacks) -> Pack? {
-        guard let day = plan.days.first(where: { Pack.planListId($0.key) == id }) else { return nil }
-        let items = combined(day, planned: planned).items
-        guard !items.isEmpty else { return nil }
-        return Pack(id: id, name: day.focus.components(separatedBy: " · ")[0], kind: .strength, items: items)
+    /// The list of exercises `id` names when it is another day's or a ready-made one; nil for any other id. `plan` is
+    /// the plan as the user has it, without its runs.
+    public func namedList(_ id: String, plan: Plan, planned: PlanPacks) -> Pack? {
+        if let ready = ReadyWorkout.all(plan: plan).first(where: { $0.pack.id == id }) { return ready.pack }
+        return plan.days.first { Pack.planListId($0.key) == id }.flatMap { dayList($0, planned: planned) }
     }
 
-    /// Every workout, by category: each plan day's list, runs and circuits, the user's own packs, the ready-made
-    /// circuits and a quick start of each cardio. On `dayKey` the day's own keep their ids, so that doing one from
-    /// here counts for the day.
+    private func dayList(_ day: PlanDay, planned: PlanPacks) -> Pack? {
+        let items = combined(day, planned: planned).items
+        guard !items.isEmpty else { return nil }
+        return Pack(id: Pack.planListId(day.key), name: day.listName, kind: .strength, items: items)
+    }
+
+    /// Every workout, by category: each plan day's list, runs and circuits, the ready-made workouts and circuits,
+    /// the user's own packs and a quick start of each cardio. On `dayKey` the day's own keep their ids, so that
+    /// doing one from here counts for the day. A list renamed from the plan's carries the plan's name as its note.
     public func shelves(plan: Plan, planned: PlanPacks, on dayKey: String) -> [WorkoutShelf] {
-        var found: [Pack] = []
+        var found: [(category: WorkoutShelf.Category, pack: Pack)] = []
         var ids = Set<String>()
-        func add(_ pack: Pack) {
-            if ids.insert(pack.id).inserted { found.append(pack) }
+        func add(_ pack: Pack, to category: WorkoutShelf.Category? = nil) {
+            if ids.insert(pack.id).inserted { found.append((category ?? pack.shelf, pack)) }
         }
 
         for day in plan.days {
-            guard var list = planList(Pack.planListId(day.key), plan: plan, planned: planned) else { continue }
+            guard var list = dayList(day, planned: planned) else { continue }
             if day.key == dayKey { list.id = Pack.mainId }
+            let headline = day.focus.components(separatedBy: " · ")[0]
+            if list.name != headline { list.note = headline }
             add(list)
         }
+        for ready in ReadyWorkout.all(plan: plan) { add(ready.pack, to: ready.category) }
         for key in planned.days {
             guard var run = planned.runs[key] else { continue }
             if key != dayKey { run.id = Pack.runId(of: key) }
@@ -74,11 +95,15 @@ extension PlanEdits {
         }
         for pack in planned.days.flatMap({ planned.shelf(on: $0) }) { add(pack) }
 
-        // The user's copy of one of the plan's takes its place.
-        let own = packs.values.sorted { $0.name < $1.name }
-        for pack in own {
-            found.removeAll { $0.name == pack.name && $0.kind == pack.kind && !$0.isMain }
-            add(pack)
+        // The user's copy of one of these takes its place, on the same shelf.
+        for pack in packs.values.sorted(by: { $0.name < $1.name }) {
+            if let at = found.firstIndex(where: {
+                $0.pack.name == pack.name && $0.pack.kind == pack.kind && !$0.pack.isMain
+            }) {
+                found[at].pack = pack
+            } else {
+                add(pack)
+            }
         }
         for pack in Pack.starters { add(pack) }
         for activity in CardioActivity.allCases {
@@ -86,7 +111,7 @@ extension PlanEdits {
         }
 
         return WorkoutShelf.Category.allCases.compactMap { category in
-            let packs = found.filter { $0.shelf == category }
+            let packs = found.filter { $0.category == category }.map(\.pack)
             return packs.isEmpty ? nil : WorkoutShelf(category: category, packs: packs)
         }
     }

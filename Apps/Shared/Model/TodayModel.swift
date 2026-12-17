@@ -139,6 +139,11 @@ final class TodayModel {
         }
     }
 
+    /// The ready-made workouts, with the user's own settings for their exercises.
+    var readyWorkouts: [Pack] {
+        ReadyWorkout.all(plan: editedPlan).map { dressed($0.pack) }
+    }
+
     /// A day's packs, as Plan shows them.
     func packs(on day: PlanDay) -> [Pack] {
         planEdits.packs(on: day, planned: planPacks).map(dressed)
@@ -255,7 +260,7 @@ final class TodayModel {
         let pick = defaults.string(forKey: pickKey)
         var picked = pick.flatMap { id in
             dayList.first { $0.id == id } ?? planEdits.packs[id] ?? planPacks.pack(id)
-                ?? planEdits.planList(id, plan: edited, planned: planPacks)
+                ?? planEdits.namedList(id, plan: edited, planned: planPacks)
         }
         // A run or circuit taken off the day, or a pick deleted.
         if let found = picked, found.kind != .strength, !dayList.contains(where: { $0.id == found.id }) { picked = nil }
