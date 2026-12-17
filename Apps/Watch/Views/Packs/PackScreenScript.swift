@@ -36,7 +36,7 @@ extension ScreenScript {
             }
         }
         let run = today.packs.first { $0.kind == .cardio }
-        // A list the user made. On a day its exercises are in the day's list; alone it starts from Other workout.
+        // A list the user made. On a day its exercises are in the day's list; alone it starts from All workouts.
         let own = today.planEdits.packs.values.first { $0.kind == .strength }
         let hiit = Pack.starters[1], core = Pack.starters[0]
         // The plan's own circuit on the day shown.

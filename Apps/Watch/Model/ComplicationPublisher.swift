@@ -10,7 +10,7 @@ enum ComplicationPublisher {
         // Which workout is on which weekday, when the user has rearranged them: the complication follows it.
         if ComplicationState.saveSchedule(today.planEdits.schedule) { WidgetCenter.shared.reloadTimelines(ofKind: "StartWorkout") }
         // The complication is about the calendar day's plan day, not another day picked in the app, and about the
-        // day's sessions, not a list of its own started from Other workout.
+        // day's sessions, not a list of its own started from All workouts.
         let progress = today.progress
         guard today.isToday, !today.isOffDay, progress.total > 0 else { return }
         let started = workout.isRunning || progress.started

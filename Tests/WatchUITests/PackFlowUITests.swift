@@ -29,11 +29,10 @@ final class PackFlowUITests: XCTestCase {
         XCTAssertTrue(row(app, "HIIT 30/30").label.hasSuffix("done"), "The circuit isn't checked off")
     }
 
-    /// Other workout starts any cardio unplanned; Pause, Resume, End and Discard leave nothing behind.
+    /// All workouts starts any cardio unplanned; Pause, Resume, End and Discard leave nothing behind.
     func testAnUnplannedCardioSessionCanBeDiscarded() {
-        let app = launch()
-        tap(app.buttons["Other workout"], "No Other workout")
-        tap(row(app, "Indoor Cycle"), "No Indoor Cycle to pick")
+        let app = launch(screen: nil)
+        pick(app, "Cardio", "Indoor Cycle")
         tap(app.buttons["Start"], "No ready screen")
         XCTAssertTrue(app.staticTexts["pack-elapsed"].waitForExistence(timeout: 5), "The session didn't start")
         app.swipeRight()
@@ -44,7 +43,7 @@ final class PackFlowUITests: XCTestCase {
         tap(app.buttons["End"], "No End on the controls")
         tap(app.buttons["Discard workout"], "End didn't ask")
         tap(app.buttons["Discard"], "Discard didn't ask again")
-        XCTAssertTrue(app.buttons["Other workout"].waitForExistence(timeout: 5), "Today didn't come back")
+        XCTAssertTrue(app.buttons["All workouts"].waitForExistence(timeout: 5), "Today didn't come back")
     }
 
     /// The plan's run is the day's first session, and can be switched indoor before it starts.
@@ -65,14 +64,32 @@ final class PackFlowUITests: XCTestCase {
         XCTAssertFalse(row(app, "Calisthenics").exists, "The pack stands beside the day's workout")
     }
 
-    /// Started by itself from Other workout, the user's pack is logged set by set.
-    func testAStrengthPackStartedFromOtherWorkoutIsLoggedSetBySet() {
-        let app = launch()
-        tap(app.buttons["Other workout"], "No Other workout")
-        scrolled(app, to: row(app, "Calisthenics"), "The pack isn't offered").tap()
+    /// Started by itself from All workouts, the user's pack is logged set by set.
+    func testAStrengthPackStartedFromAllWorkoutsIsLoggedSetBySet() {
+        let app = launch(screen: nil)
+        pick(app, "Calisthenics", "Calisthenics, ")
         tap(app.buttons["Start workout"], "No Start workout for the pack")
         tap(app.buttons["Log set"], "No set to log")
         XCTAssertTrue(app.buttons["Skip rest"].waitForExistence(timeout: 5), "No rest after the set")
+    }
+
+    /// Another day's weights are started without changing the day, and another day's run too.
+    func testAnotherDaysWorkoutCanBeStarted() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demo", "YES", "-day", "monday", "-fresh", "YES", "-weeks", "0"]
+        app.launch()
+        pick(app, "Weights", "Weights B")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'All of Monday'")).firstMatch
+            .waitForExistence(timeout: 5), "Weights B didn't take Today")
+        keepScreenshot("W-Other-day-list")
+        tap(app.buttons["Start workout"], "No Start workout")
+        XCTAssertTrue(app.buttons["Log set"].waitForExistence(timeout: 5) || app.buttons["Done"].exists,
+                      "No exercise of the other day's list")
+
+        app.terminate()
+        app.launch()
+        pick(app, "Runs & walks", "Tempo Run")
+        XCTAssertTrue(app.buttons["Start"].waitForExistence(timeout: 5), "No ready screen for the run")
     }
 
     /// While a list's workout records there is no way off it, to the gym workout or another day.
@@ -251,6 +268,13 @@ final class PackFlowUITests: XCTestCase {
         if let screen { app.launchArguments += ["-screen", screen] }
         app.launch()
         return app
+    }
+
+    /// All workouts, then a kind, then a workout of that kind.
+    private func pick(_ app: XCUIApplication, _ kind: String, _ name: String) {
+        tap(app.buttons["All workouts"], "No All workouts")
+        scrolled(app, to: row(app, "\(kind), "), "No \(kind)").tap()
+        scrolled(app, to: row(app, name), "No \(name) under \(kind)").tap()
     }
 
     private func row(_ app: XCUIApplication, _ name: String) -> XCUIElement {

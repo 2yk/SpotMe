@@ -279,7 +279,7 @@ enum ScreenScript {
             proxy.scrollTo("incline-db-press", anchor: .top)
         case "packs-end":
             try? await Task.sleep(for: .seconds(0.5))
-            proxy.scrollTo("other-workout", anchor: .bottom)
+            if let last = today.packs.last?.id { proxy.scrollTo(last, anchor: .bottom) }
         case "finished", "finished-all":
             return
         case "list":

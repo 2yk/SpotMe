@@ -85,7 +85,7 @@ struct TodayView: View {
                 if packs.restore() { path = [.pack] }
             }
             .sheet(isPresented: $choosingOther) {
-                OtherWorkoutSheet { pack in
+                AllWorkoutsSheet { pack in
                     choosingOther = false
                     start(pack)
                 }
@@ -188,6 +188,17 @@ struct TodayView: View {
             .listRowInsets(rowInsets(top: Metrics.rootTop, bottom: pt(-1.5)))
             .id(Self.top)
 
+            // Any other workout, whatever the day: right under the day's button, not at the foot of its list.
+            Button { choosingOther = true } label: {
+                HStack(spacing: pt(5)) {
+                    Image(systemName: "square.grid.2x2.fill").font(.system(size: pt(11), weight: .semibold))
+                    Text("All workouts")
+                }
+            }
+            .buttonStyle(TextButtonStyle())
+            .listRowBackground(Color.clear)
+            .listRowInsets(rowInsets(top: pt(2)))
+
             if let activity {
                 activityRows(activity)
             }
@@ -258,16 +269,6 @@ struct TodayView: View {
                             .listRowInsets(rowInsets())
                     }
                 }
-                Button { choosingOther = true } label: {
-                    HStack(spacing: pt(5)) {
-                        Image(systemName: "plus").font(.system(size: pt(12), weight: .semibold))
-                        Text("Other workout")
-                    }
-                }
-                .buttonStyle(TextButtonStyle())
-                .id("other-workout")
-                .listRowBackground(Color.clear)
-                .listRowInsets(rowInsets(top: pt(4), bottom: showsEnding ? pt(0) : Metrics.bottom))
             }
 
             if showsEnding {
@@ -451,12 +452,12 @@ struct TodayView: View {
         path = [.pack]
     }
 
-    /// Picked from Other workout: a list takes Today's place, anything else opens its ready screen.
+    /// Picked from All workouts: a list takes Today's place, anything else opens its ready screen.
     private func start(_ pack: Pack) {
         guard !isRecording() else { return }
         if pack.kind == .strength {
-            // A pack from Other workout that isn't on the day is still the user's own.
-            today.selectPack(pack.isMain ? nil : pack.id)
+            // By its id even for the day's own list: with nothing picked, Today would show the day's run first.
+            today.selectPack(pack.id)
             workout.reconcile()
         } else {
             packs.open(pack)

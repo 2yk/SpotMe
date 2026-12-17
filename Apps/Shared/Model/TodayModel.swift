@@ -23,7 +23,7 @@ final class TodayModel {
     private(set) var packs: [Pack] = []
     /// Ids of the packs with a finished session today.
     private(set) var donePacks: Set<String> = []
-    /// A list of its own, started from Other workout; nil: the day's list. Everything below (`day`, `session`, the
+    /// A list of its own, started from All workouts; nil: the day's list. Everything below (`day`, `session`, the
     /// queue and targets) is then that list's.
     private(set) var packId: String?
     /// That pack.
@@ -130,6 +130,15 @@ final class TodayModel {
         return pack
     }
 
+    /// Every workout there is to start, by kind.
+    var shelves: [WorkoutShelf] {
+        planEdits.shelves(plan: editedPlan, planned: planPacks, on: dayKey).map { shelf in
+            var shelf = shelf
+            shelf.packs = shelf.packs.map(dressed)
+            return shelf
+        }
+    }
+
     /// A day's packs, as Plan shows them.
     func packs(on day: PlanDay) -> [Pack] {
         planEdits.packs(on: day, planned: planPacks).map(dressed)
@@ -183,7 +192,7 @@ final class TodayModel {
     /// The pack on show, when it is one the user made or changed.
     var ownPack: Pack? { packId.flatMap { planEdits.packs[$0] } }
 
-    /// A list started from Other workout: Today then shows it alone, with the way back.
+    /// A list started from All workouts: Today then shows it alone, with the way back.
     var isOffDay: Bool { packId != nil }
 
     private var pickKey: String {
@@ -246,13 +255,14 @@ final class TodayModel {
         let pick = defaults.string(forKey: pickKey)
         var picked = pick.flatMap { id in
             dayList.first { $0.id == id } ?? planEdits.packs[id] ?? planPacks.pack(id)
+                ?? planEdits.planList(id, plan: edited, planned: planPacks)
         }
         // A run or circuit taken off the day, or a pick deleted.
         if let found = picked, found.kind != .strength, !dayList.contains(where: { $0.id == found.id }) { picked = nil }
         // The run or circuit on show; a list of exercises is kept behind it for the targets.
         let focus = picked ?? next
         let activity = focus.flatMap { $0.kind == .strength ? nil : $0 }
-        // A list of its own, started from Other workout; nil for the day's.
+        // A list of its own, started from All workouts; nil for the day's.
         let shown = activity == nil ? focus.flatMap { $0.isMain ? nil : $0 } : nil
         if shown?.id != packId { promotedId = nil }
         update(\.activityPack, activity)

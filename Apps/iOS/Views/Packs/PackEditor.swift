@@ -126,7 +126,7 @@ struct PackEditor: View {
     }
 
     private var daysFootnotes: [String] {
-        if onDays.isEmpty { return ["Not on any day. It can still be started from Other workout on the watch."] }
+        if onDays.isEmpty { return ["Not on any day. It can still be started from All workouts on the watch."] }
         return pack.kind == .strength ? ["On a day, these exercises are part of that day's one workout."] : []
     }
 

@@ -135,7 +135,9 @@ final class HistoryModel {
             // The list's length: the day's, or the pack's as it stands.
             let listed = session.isMain
                 ? day.map { then == nil ? edits.combined($0, planned: planPacks).items.count : $0.items.count }
-                : session.packId.flatMap { (packs[$0] ?? planPacks.pack($0))?.items?.count }
+                : session.packId.flatMap {
+                    (packs[$0] ?? planPacks.pack($0) ?? edits.planList($0, plan: plan, planned: planPacks))?.items?.count
+                }
             return SessionRow(session: session, name: name,
                               minutes: seconds.flatMap { $0 >= 60 ? Int(($0 / 60).rounded()) : nil },
                               kcal: session.energyKcal.map { Int($0.rounded()) }, effort: session.effort,
