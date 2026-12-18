@@ -118,4 +118,149 @@ final class WorkoutShelfTests: XCTestCase {
         XCTAssertEqual(names(edits)["Cardio"]?.contains("Elliptical 20"), true)
         XCTAssertEqual(names(edits)["Calisthenics"]?.last, "Calisthenics Pull")
     }
+
+    // MARK: Packs on the iPhone: remove, update, move
+
+    func entries(_ edits: PlanEdits, on day: String = "monday") -> [WorkoutShelf.Entry] {
+        edits.shelves(plan: gym, planned: planned, on: day).flatMap(\.entries)
+    }
+
+    func testAPlanWorkoutTakenOutIsPutAwayAndCanBePutBack() throws {
+        var edits = PlanEdits()
+        let run = try XCTUnwrap(entries(edits).first { $0.libraryId == "run.thursday" })
+
+        edits.removeWorkout(run)
+
+        XCTAssertFalse(entries(edits).contains { $0.libraryId == "run.thursday" })
+        XCTAssertEqual(edits.removedWorkouts(plan: gym, planned: planned).map(\.libraryId), ["run.thursday"])
+        XCTAssertFalse(edits.isEmpty)
+        // The plan's day still has it.
+        XCTAssertNotNil(planned.runs["thursday"])
+
+        edits.restoreWorkout("run.thursday")
+
+        XCTAssertTrue(entries(edits).contains { $0.libraryId == "run.thursday" })
+        XCTAssertTrue(edits.isEmpty)
+    }
+
+    func testAReadyWorkoutAndAQuickStartCanBeTakenOutToo() throws {
+        var edits = PlanEdits()
+        for id in ["ready-push", "quick-elliptical", "starter-hiit"] {
+            edits.removeWorkout(try XCTUnwrap(entries(edits).first { $0.libraryId == id }))
+        }
+        let left = entries(edits).map(\.libraryId)
+
+        XCTAssertFalse(left.contains("ready-push"))
+        XCTAssertFalse(left.contains("quick-elliptical"))
+        XCTAssertFalse(left.contains("starter-hiit"))
+        XCTAssertTrue(left.contains("ready-pull"))
+    }
+
+    func testOneOfTheUsersOwnIsDeletedAndComesOffItsDays() throws {
+        var edits = PlanEdits()
+        edits.packs["pack-pull"] = Pack(id: "pack-pull", name: "My Pull", kind: .strength, items: [])
+        edits.addPack("pack-pull", to: "tuesday", planned: planned)
+        let own = try XCTUnwrap(entries(edits).first { $0.libraryId == "pack-pull" })
+
+        XCTAssertFalse(own.isBuiltIn)
+        edits.removeWorkout(own)
+
+        XCTAssertNil(edits.packs["pack-pull"])
+        XCTAssertFalse(entries(edits).contains { $0.libraryId == "pack-pull" })
+        XCTAssertFalse(edits.packIds(on: "tuesday", planned: planned).contains("pack-pull"))
+        XCTAssertTrue(edits.hidden.isEmpty)
+    }
+
+    func testAnEditedPlanWorkoutKeepsItsPlaceEvenRenamedAndRevertsToTheOriginal() throws {
+        var edits = PlanEdits()
+        let day = try XCTUnwrap(planned.days.first { planned.runs[$0] != nil && $0 != "monday" })
+        let original = try XCTUnwrap(entries(edits).first { $0.libraryId == "run.\(day)" })
+        var copy = original.pack
+        copy.id = ""
+        copy.name = "My long run"
+        copy.basedOn = original.libraryId
+        let id = edits.savePack(copy, on: day, planned: planned)
+
+        let edited = try XCTUnwrap(entries(edits).first { $0.libraryId == "run.\(day)" })
+        XCTAssertEqual(edited.pack.id, id)
+        XCTAssertEqual(edited.pack.name, "My long run")
+        XCTAssertEqual(edited.replaces?.name, original.pack.name)
+        XCTAssertTrue(edited.isBuiltIn)
+        XCTAssertEqual(entries(edits).filter { $0.pack.name == "My long run" }.count, 1)
+        XCTAssertTrue(edits.packIds(on: day, planned: planned).contains(id))
+
+        edits.revertWorkout(edited, planned: planned)
+
+        XCTAssertNil(edits.packs[id])
+        XCTAssertEqual(entries(edits).first { $0.libraryId == "run.\(day)" }?.pack.name, original.pack.name)
+        XCTAssertEqual(edits.packIds(on: day, planned: planned), planned.ids(on: day))
+    }
+
+    func testRemovingAnEditedPlanWorkoutKeepsTheUsersVersionOnItsDays() throws {
+        var edits = PlanEdits()
+        let day = try XCTUnwrap(planned.days.first { planned.runs[$0] != nil })
+        let original = try XCTUnwrap(entries(edits).first { $0.libraryId == "run.\(day)" })
+        var copy = original.pack
+        copy.id = ""
+        copy.basedOn = original.libraryId
+        let id = edits.savePack(copy, on: day, planned: planned)
+        let edited = try XCTUnwrap(entries(edits).first { $0.libraryId == "run.\(day)" })
+
+        edits.removeWorkout(edited)
+
+        XCTAssertFalse(entries(edits).contains { $0.libraryId == "run.\(day)" })
+        XCTAssertNotNil(edits.packs[id])
+        XCTAssertTrue(edits.packIds(on: day, planned: planned).contains(id))
+    }
+
+    func testAWorkoutCanBeMovedToAnotherCategory() throws {
+        var edits = PlanEdits()
+        edits.packs["pack-legs"] = Pack(id: "pack-legs", name: "Leg day", kind: .strength, items: [],
+                                        category: .splits)
+
+        XCTAssertEqual(names(edits)["Push Pull Legs"]?.last, "Leg day")
+        XCTAssertNil(names(edits)["Weights"]?.first { $0 == "Leg day" })
+
+        // A ready-made one the user edited can leave its shelf for another.
+        var push = try XCTUnwrap(entries(PlanEdits()).first { $0.libraryId == "ready-push" }).pack
+        push.id = "pack-push"
+        push.basedOn = "ready-push"
+        push.category = .fullBody
+        edits.packs[push.id] = push
+
+        XCTAssertEqual(names(edits)["Full body"]?.contains("Push"), true)
+        XCTAssertEqual(names(edits)["Push Pull Legs"], ["Pull", "Legs", "Leg day"])
+    }
+
+    func testEditsWithoutRemovedWorkoutsStillDecode() throws {
+        let old = #"{"days":{},"custom":{},"schedule":{},"packs":{},"dayPacks":{}}"#
+        let edits = try JSONDecoder().decode(PlanEdits.self, from: Data(old.utf8))
+        XCTAssertTrue(edits.hidden.isEmpty)
+
+        var removed = PlanEdits(hidden: ["ready-core"])
+        removed.packs["pack-x"] = Pack(id: "pack-x", name: "X", kind: .strength, items: [], category: .recovery)
+        let back = try JSONDecoder().decode(PlanEdits.self, from: JSONEncoder().encode(removed))
+        XCTAssertEqual(back, removed)
+        XCTAssertEqual(back.packs["pack-x"]?.category, .recovery)
+    }
+
+    // MARK: Motions
+
+    /// Every exercise of every workout in the library, and every move of every circuit, has a figure to show.
+    func testEveryExerciseOfEveryWorkoutHasItsMotion() throws {
+        let library = try XCTUnwrap(FigureLibrary.shared)
+        var missing: [String] = []
+        for entry in entries(PlanEdits()) {
+            let pack = entry.pack
+            for item in pack.items ?? [] where item.kind != .checklist && item.kind != .percentOfMax {
+                if library.figure(forExercise: item.exerciseId) == nil { missing.append("\(pack.name): \(item.name)") }
+            }
+            for move in pack.intervals?.moves ?? [] {
+                if move.exerciseId.flatMap({ library.figure(forExercise: $0) }) == nil {
+                    missing.append("\(pack.name): \(move.name)")
+                }
+            }
+        }
+        XCTAssertEqual(missing, [])
+    }
 }

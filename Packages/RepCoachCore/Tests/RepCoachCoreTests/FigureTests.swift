@@ -66,11 +66,11 @@ final class FigureTests: XCTestCase {
 
     func testTheBundleHasEveryFigureAndEveryExercisePointsAtOne() throws {
         let bundle = try library().bundle
-        // 180 figures of plan 12, 40 for plan 13 and 13 for plan 14 (exercises, their swaps, circuit moves), under 245
-        // ids. The plan's exercises are under their plan ids, every database exercise a swap can bring in under
+        // 180 figures of plan 12, 40 for plan 13, 13 for plan 14 and the bodyweight split squat of the HIIT starter
+        // (exercises, their swaps, circuit moves), under 246 ids. The plan's exercises are under their plan ids, every database exercise a swap can bring in under
         // its database id, and a move that isn't in the database under its own.
-        XCTAssertEqual(bundle.figures.count, 233)
-        XCTAssertEqual(bundle.exercises.count, 245)
+        XCTAssertEqual(bundle.figures.count, 234)
+        XCTAssertEqual(bundle.exercises.count, 246)
         XCTAssertNotNil(bundle.exercises["machine-chest-press"])
         for (exercise, entry) in bundle.exercises {
             XCTAssertNotNil(bundle.figures[entry.figure], "\(exercise) has no figure \(entry.figure)")

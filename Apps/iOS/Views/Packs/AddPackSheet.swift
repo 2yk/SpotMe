@@ -11,6 +11,8 @@ struct AddPackSheet: View {
     let dayKey: String?
     /// The new pack being filled in, in this same sheet.
     @State var draft: Pack?
+    /// The category it is added to, from that category's +; nil from the top one, which offers every kind.
+    var category: WorkoutShelf.Category?
 
     var body: some View {
         if let draft {
@@ -24,6 +26,28 @@ struct AddPackSheet: View {
         ZStack(alignment: .top) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    if let category {
+                        inCategory(category)
+                    } else {
+                        everything
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 76)
+                .padding(.bottom, 32)
+            }
+            .scrollIndicators(.hidden)
+            SpotSheetBar(title: category.map { "New \($0.title)" } ?? (dayKey == nil ? "New pack" : "Add workout"),
+                         onLeading: { dismiss() })
+        }
+        .background(Theme.sheet)
+        .sheetSurface()
+    }
+
+    /// From the top +, and from a day on Plan: every kind of new workout, those of yours and the plan's that aren't on
+    /// the day, and the ready-made ones.
+    @ViewBuilder
+    private var everything: some View {
                     DepthSection(title: "New") {
                         ForEach(Self.blanks, id: \.label) { blank in
                             row(blank.pack, name: blank.label, detail: blank.detail) { draft = blank.pack }
@@ -48,16 +72,61 @@ struct AddPackSheet: View {
                     }
                     readyMade("Ready-made workouts", today.readyWorkouts)
                     readyMade("Ready-made circuits", Pack.starters)
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 76)
-                .padding(.bottom, 32)
+    }
+
+    /// From a category's +: a blank workout of a kind that belongs there, and a copy of any workout already there.
+    @ViewBuilder
+    private func inCategory(_ category: WorkoutShelf.Category) -> some View {
+        let blanks = Self.blanks(for: category)
+        DepthSection(title: "New") {
+            ForEach(blanks, id: \.label) { blank in
+                row(blank.pack, name: blank.label, detail: blank.detail) { draft = blank.pack }
+                if blank.label != blanks.last?.label { DepthDivider() }
             }
-            .scrollIndicators(.hidden)
-            SpotSheetBar(title: dayKey == nil ? "New pack" : "Add workout", onLeading: { dismiss() })
         }
-        .background(Theme.sheet)
-        .sheetSurface()
+        let entries = today.shelves.first { $0.category == category }?.entries ?? []
+        if !entries.isEmpty {
+            DepthSection(title: "Start from one in \(category.title)") {
+                ForEach(entries) { entry in
+                    row(entry.pack) {
+                        var copy = entry.pack
+                        copy.id = ""
+                        copy.name = "My \(entry.pack.name)"
+                        copy.note = entry.libraryId.hasPrefix("day.") ? nil : copy.note
+                        copy.basedOn = nil
+                        copy.category = category
+                        draft = copy
+                    }
+                    if entry.id != entries.last?.id { DepthDivider() }
+                }
+            }
+        }
+    }
+
+    /// The blank workouts that can be listed under a category, each set to be listed there.
+    private static func blanks(for category: WorkoutShelf.Category) -> [(label: String, detail: String, pack: Pack)] {
+        switch category {
+        case .runs:
+            [("Run", "Outdoor or indoor run, split into parts if you like",
+              Pack(id: "", name: CardioActivity.outdoorRun.name, kind: .cardio, activity: .outdoorRun,
+                   goalMinutes: 30, category: category)),
+             ("Walk", "Outdoor or indoor walk",
+              Pack(id: "", name: CardioActivity.outdoorWalk.name, kind: .cardio, activity: .outdoorWalk,
+                   goalMinutes: 30, category: category))]
+        case .cardio:
+            [("Cardio", "Cycle, elliptical or Stair Master",
+              Pack(id: "", name: CardioActivity.elliptical.name, kind: .cardio, activity: .elliptical,
+                   goalMinutes: 30, category: category))]
+        case .circuits:
+            [("HIIT", "Timed moves in rounds",
+              Pack(id: "", name: "HIIT", kind: .intervals,
+                   intervals: IntervalWorkout(style: .hiit, restSec: 30, rounds: 4), category: category)),
+             ("Core", "A short circuit of core moves",
+              Pack(id: "", name: "Core", kind: .intervals, intervals: IntervalWorkout(style: .core), category: category))]
+        case .weights, .splits, .muscles, .fullBody, .calisthenics, .recovery:
+            [("Exercises", "Exercises logged set by set. Add them from the list",
+              Pack(id: "", name: "My workout", kind: .strength, items: [], category: category))]
+        }
     }
 
     /// Each opens in the editor as a new pack, to change or put on a day.
@@ -78,7 +147,7 @@ struct AddPackSheet: View {
                      action: @escaping () -> Void) -> some View {
         var shown = pack
         if let name { shown.name = name }
-        return Button(action: action) { PhonePackRow(pack: shown, detail: detail) }
+        return Button(action: action) { PhonePackRow(pack: shown, detail: detail, category: category) }
             .buttonStyle(RowPressStyle())
     }
 

@@ -6,10 +6,12 @@ struct PhonePackRow: View {
     let pack: Pack
     var detail: String?
     var done = false
+    /// Wears this category's icon and colour, where the pack is being picked from a category.
+    var category: WorkoutShelf.Category?
 
     var body: some View {
         HStack(spacing: 12) {
-            PackIcon(pack: pack)
+            PackIcon(pack: pack, category: category)
             VStack(alignment: .leading, spacing: 0) {
                 Text(pack.name)
                     .font(PhoneFont.headline)
@@ -37,13 +39,16 @@ struct PhonePackRow: View {
 
 struct PackIcon: View {
     let pack: Pack
+    /// The category's icon and colour, where the pack is listed by category.
+    var category: WorkoutShelf.Category?
 
     var body: some View {
-        Image(systemName: pack.symbol)
+        let tint = category?.tint ?? pack.tint
+        Image(systemName: category.map { pack.kind == .strength ? $0.symbol : pack.symbol } ?? pack.symbol)
             .font(.system(size: 20, weight: .semibold))
-            .foregroundStyle(pack.tint)
+            .foregroundStyle(tint)
             .frame(width: 44, height: 44)
-            .background(Circle().fill(pack.tint.opacity(0.16)))
+            .background(Circle().fill(tint.opacity(0.16)))
             .accessibilityHidden(true)
     }
 }

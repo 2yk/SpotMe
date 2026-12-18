@@ -25,17 +25,21 @@ public struct PlanEdits: Codable, Hashable, Sendable {
     public var packs: [String: Pack]
     /// By dayKey: the day's pack ids in order, for the days whose packs the user changed.
     public var dayPacks: [String: [String]]
+    /// Workouts the user took out of All workouts and Packs, by library id (`WorkoutShelf.Entry.libraryId`): the
+    /// plan's, the ready-made and the quick ones. A plan workout stays on its day.
+    public var hidden: Set<String>
 
     /// The plan version new edits are made on.
     public static let currentPlanKeys = 14
 
     public init(days: [String: [String]] = [:], custom: [String: PlanItem] = [:], schedule: [Int: String] = [:],
-                packs: [String: Pack] = [:], dayPacks: [String: [String]] = [:]) {
+                packs: [String: Pack] = [:], dayPacks: [String: [String]] = [:], hidden: Set<String> = []) {
         self.days = days
         self.custom = custom
         self.schedule = schedule
         self.packs = packs
         self.dayPacks = dayPacks
+        self.hidden = hidden
         planKeys = Self.currentPlanKeys
     }
 
@@ -49,10 +53,11 @@ public struct PlanEdits: Codable, Hashable, Sendable {
         planKeys = try container.decodeIfPresent(Int.self, forKey: .planKeys) ?? 11
         packs = try container.decodeIfPresent([String: Pack].self, forKey: .packs) ?? [:]
         dayPacks = try container.decodeIfPresent([String: [String]].self, forKey: .dayPacks) ?? [:]
+        hidden = try container.decodeIfPresent(Set<String>.self, forKey: .hidden) ?? []
     }
 
     public var isEmpty: Bool {
-        days.isEmpty && custom.isEmpty && schedule.isEmpty && packs.isEmpty && dayPacks.isEmpty
+        days.isEmpty && custom.isEmpty && schedule.isEmpty && packs.isEmpty && dayPacks.isEmpty && hidden.isEmpty
     }
 
     /// `plan` as the user has it: the days' lists changed (an exercise from another day comes with that day's

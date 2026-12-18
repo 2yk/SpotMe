@@ -45,6 +45,8 @@ final class TodayModel {
     private(set) var editedPlan: Plan
     /// Exercises added, removed or moved, and the user's own exercises.
     private(set) var planEdits = PlanEdits()
+    /// The plan day the Plan tab should open on, set by Packs ("Edit in Plan") and taken by Plan.
+    var planFocus: String?
     /// Per exercise, by exerciseId.
     private(set) var overrides: [String: ExerciseOverrides] = [:]
     private(set) var session: WorkoutSession?
@@ -134,9 +136,21 @@ final class TodayModel {
     var shelves: [WorkoutShelf] {
         planEdits.shelves(plan: editedPlan, planned: planPacks, on: dayKey).map { shelf in
             var shelf = shelf
-            shelf.packs = shelf.packs.map(dressed)
+            shelf.entries = shelf.entries.map(dressed)
             return shelf
         }
+    }
+
+    /// The workouts the user took out of All workouts and Packs, to put back.
+    var removedWorkouts: [WorkoutShelf.Entry] {
+        planEdits.removedWorkouts(plan: editedPlan, planned: planPacks).map(dressed)
+    }
+
+    func dressed(_ entry: WorkoutShelf.Entry) -> WorkoutShelf.Entry {
+        var entry = entry
+        entry.pack = dressed(entry.pack)
+        entry.replaces = entry.replaces.map(dressed)
+        return entry
     }
 
     /// The ready-made workouts, with the user's own settings for their exercises.

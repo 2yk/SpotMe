@@ -30,10 +30,16 @@ public struct Pack: Codable, Hashable, Identifiable, Sendable {
     public var items: [PlanItem]?
     /// A run done in reps.
     public var runIntervals: RunIntervals?
+    /// Where All workouts and Packs list it, when the user chose; nil: by its kind and name (`shelf`).
+    public var category: WorkoutShelf.Category?
+    /// The library id of the workout of the plan, the ready-made ones or the quick starts that this is the user's
+    /// own version of, which it takes the place of in All workouts and Packs even if renamed.
+    public var basedOn: String?
 
     public init(id: String, name: String, kind: Kind, activity: CardioActivity? = nil, goalMinutes: Int? = nil,
                 goalKm: Double? = nil, note: String? = nil, intervals: IntervalWorkout? = nil,
-                items: [PlanItem]? = nil, runIntervals: RunIntervals? = nil) {
+                items: [PlanItem]? = nil, runIntervals: RunIntervals? = nil, category: WorkoutShelf.Category? = nil,
+                basedOn: String? = nil) {
         self.id = id
         self.name = name
         self.kind = kind
@@ -44,6 +50,8 @@ public struct Pack: Codable, Hashable, Identifiable, Sendable {
         self.intervals = intervals
         self.items = items
         self.runIntervals = runIntervals
+        self.category = category
+        self.basedOn = basedOn
     }
 
     public var isMain: Bool { id == Self.mainId }

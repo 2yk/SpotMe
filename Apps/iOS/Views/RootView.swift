@@ -24,7 +24,7 @@ struct RootView: View {
                 PlanScreen()
             }
             Tab("Packs", systemImage: "square.stack.3d.up.fill", value: .packs) {
-                PacksScreen()
+                PacksScreen(showPlan: { tab = .plan })
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
                 SettingsScreen()
@@ -45,7 +45,7 @@ struct RootView: View {
             case "plan", "editor", "plan-edit", "add", "pack-add", "pack-hiit", "pack-picker", "pack-strength",
                  "pack-cardio":
                 tab = .plan
-            case "packs", "packs-edit", "packs-new": tab = .packs
+            case "packs", "packs-edit", "packs-new", "packs-add", "packs-detail": tab = .packs
             case "settings": tab = .settings
             default: break
             }

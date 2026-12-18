@@ -33,6 +33,13 @@ struct PackEditor: View {
                     SpotFormGroup(title: "Name") {
                         SpotTextRow(prompt: "Name", text: $pack.name)
                     }
+                    if WorkoutShelf.Category.choices(for: pack.kind).count > 1 {
+                        SpotFormGroup(title: "Category",
+                                      footnotes: ["Where Packs and All workouts on the watch list it."]) {
+                            SpotMenuRow(title: "Listed under", selection: category,
+                                        options: WorkoutShelf.Category.choices(for: pack.kind).map { (value: $0, title: $0.title) })
+                        }
+                    }
                     switch pack.kind {
                     case .cardio: cardio
                     case .intervals: circuit
@@ -92,9 +99,25 @@ struct PackEditor: View {
         }
     }
 
+    /// Where it is listed. The kind's own default is stored as none, so that it follows the pack's name and activity.
+    private var category: Binding<WorkoutShelf.Category> {
+        Binding(
+            get: { pack.shelf },
+            set: { new in
+                var plain = pack
+                plain.category = nil
+                pack.category = new == plain.shelf ? nil : new
+            })
+    }
+
     private func save() {
         var saved = pack
         saved.name = pack.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A built-in workout opened and saved as it was needs no copy of its own.
+        if original.id.isEmpty, original.basedOn != nil, saved == original, onDays == startDays {
+            onClose()
+            return
+        }
         today.editPlan { edits in
             var id = saved.id
             // A plan's pack that only moves between days stays the plan's.
@@ -228,6 +251,11 @@ struct PackEditor: View {
 
     private func moveRow(_ move: IntervalWorkout.Move, at index: Int) -> some View {
         HStack(spacing: 8) {
+            if let figure = move.exerciseId.flatMap({ ExerciseFigure.of(exerciseId: $0) }) {
+                FigureView(exercise: figure, yaw: figure.figure.openingYaw, size: 44, moving: false)
+                    .frame(width: 44, height: 44)
+                    .accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 0) {
                 Text(move.name).font(PhoneFont.headline).lineLimit(2)
                 Text(move.amount).font(PhoneFont.sub).foregroundStyle(Theme.text2).monospacedDigit()
@@ -314,6 +342,7 @@ struct PackEditor: View {
             withAnimation(.snappy) { expanded = open ? nil : item.exerciseId }
         } label: {
             HStack(spacing: 10) {
+                RowFigure(item: item)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(item.name).font(PhoneFont.headline).foregroundStyle(.white).lineLimit(2)
                     Text(item.planLine()).font(PhoneFont.sub).foregroundStyle(Theme.text2)

@@ -135,28 +135,3 @@ private struct ShelfList: View {
         .containerBackground(.black, for: .navigation)
     }
 }
-
-private extension WorkoutShelf.Category {
-    var symbol: String {
-        switch self {
-        case .weights: "dumbbell.fill"
-        case .splits: "figure.strengthtraining.traditional"
-        case .muscles: "figure.arms.open"
-        case .fullBody: "figure.cross.training"
-        case .calisthenics: "figure.strengthtraining.functional"
-        case .runs: "figure.run"
-        case .circuits: "bolt.fill"
-        case .cardio: "figure.elliptical"
-        case .recovery: "figure.cooldown"
-        }
-    }
-
-    var tint: Color {
-        switch self {
-        case .weights, .splits, .muscles, .fullBody, .calisthenics: Theme.volt
-        case .runs, .cardio: Theme.ice
-        case .circuits: Theme.ember
-        case .recovery: Theme.mint
-        }
-    }
-}

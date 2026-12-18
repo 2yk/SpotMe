@@ -1,8 +1,9 @@
 import Foundation
 
-/// Every workout there is to start, whatever the day, by kind of training: "All workouts" on the watch.
+/// Every workout there is to start, whatever the day, by kind of training: "All workouts" on the watch, and the
+/// Packs tab on the iPhone.
 public struct WorkoutShelf: Equatable, Identifiable, Sendable {
-    public enum Category: String, CaseIterable, Sendable {
+    public enum Category: String, CaseIterable, Sendable, Codable {
         case weights, splits, muscles, fullBody, calisthenics, runs, circuits, cardio, recovery
 
         public var title: String {
@@ -18,12 +19,61 @@ public struct WorkoutShelf: Equatable, Identifiable, Sendable {
             case .recovery: "Recovery"
             }
         }
+
+        /// The categories a workout of this kind can be listed under.
+        public static func choices(for kind: Pack.Kind) -> [Category] {
+            switch kind {
+            case .strength: [.weights, .splits, .muscles, .fullBody, .calisthenics, .recovery]
+            case .cardio: [.runs, .cardio]
+            case .intervals: [.circuits]
+            }
+        }
+
+        /// The SF Symbol on its row.
+        public var symbol: String {
+            switch self {
+            case .weights: "dumbbell.fill"
+            case .splits: "figure.strengthtraining.traditional"
+            case .muscles: "figure.arms.open"
+            case .fullBody: "figure.cross.training"
+            case .calisthenics: "figure.strengthtraining.functional"
+            case .runs: "figure.run"
+            case .circuits: "bolt.fill"
+            case .cardio: "figure.elliptical"
+            case .recovery: "figure.cooldown"
+            }
+        }
+    }
+
+    /// One workout on a shelf.
+    public struct Entry: Equatable, Identifiable, Sendable {
+        public var pack: Pack
+        /// The shelf it is on.
+        public var category: Category
+        /// Names it for good, whatever the day: "day.tuesday", "run.thursday", "ready-push", the user's "pack-…".
+        /// `pack.id` is what a session of it is stored under, and says "main" or "run" on the day it belongs to.
+        /// A copy the user made of a workout takes its place and keeps its library id.
+        public var libraryId: String
+        /// The workout of the plan, the ready-made ones or the quick starts that the user's copy stands in for.
+        public var replaces: Pack?
+        public var id: String { libraryId }
+        /// The plan's, a ready-made one or a quick start, even if the user changed it; false for one the user made.
+        public var isBuiltIn: Bool
+
+        init(pack: Pack, category: Category, libraryId: String, isBuiltIn: Bool = true) {
+            self.pack = pack
+            self.category = category
+            self.libraryId = libraryId
+            self.isBuiltIn = isBuiltIn
+        }
     }
 
     public var category: Category
-    /// The plan's and the ready-made ones, then the user's own.
-    public var packs: [Pack]
+    public var entries: [Entry]
     public var id: Category { category }
+
+    /// The workouts, in order.
+    public var packs: [Pack] { entries.map(\.pack) }
 }
 
 extension PlanDay {
@@ -44,14 +94,18 @@ extension Pack {
     /// Another day's run, apart from the day's own.
     static func runId(of dayKey: String) -> String { "\(runId).\(dayKey)" }
 
-    fileprivate var shelf: WorkoutShelf.Category {
+    /// Where it is listed: the category the user chose, else by its kind and name.
+    public var shelf: WorkoutShelf.Category {
+        if let category { return category }
         switch kind {
-        case .cardio: activity.map { $0.isRun || $0.isWalk } == true ? .runs : .cardio
-        case .intervals: .circuits
+        case .cardio:
+            return activity.map { $0.isRun || $0.isWalk } == true ? .runs : .cardio
+        case .intervals:
+            return .circuits
         case .strength:
-            if name.localizedCaseInsensitiveContains("calisthenics") { .calisthenics }
-            else if name.localizedCaseInsensitiveContains("recovery") { .recovery }
-            else { .weights }
+            if name.localizedCaseInsensitiveContains("calisthenics") { return .calisthenics }
+            if name.localizedCaseInsensitiveContains("recovery") { return .recovery }
+            return .weights
         }
     }
 }
@@ -72,47 +126,107 @@ extension PlanEdits {
 
     /// Every workout, by category: each plan day's list, runs and circuits, the ready-made workouts and circuits,
     /// the user's own packs and a quick start of each cardio. On `dayKey` the day's own keep their ids, so that
-    /// doing one from here counts for the day. A list renamed from the plan's carries the plan's name as its note.
+    /// doing one from here counts for the day; with no day (""), every list and run has the id of its own day.
+    /// A list renamed from the plan's carries the plan's name as its note. Workouts the user took out are left out.
     public func shelves(plan: Plan, planned: PlanPacks, on dayKey: String) -> [WorkoutShelf] {
-        var found: [(category: WorkoutShelf.Category, pack: Pack)] = []
+        shelves(of: library(plan: plan, planned: planned, on: dayKey).filter { !hidden.contains($0.libraryId) })
+    }
+
+    /// Takes a workout out of All workouts and Packs. One of the user's own is deleted, and comes off its days; one of
+    /// the plan's, a ready-made one or a quick start is only put away, with the user's version of it, so the plan's
+    /// days keep theirs. `removedWorkouts` lists them to put back.
+    public mutating func removeWorkout(_ entry: WorkoutShelf.Entry) {
+        if entry.isBuiltIn {
+            hidden.insert(entry.libraryId)
+        } else {
+            deletePack(entry.pack.id)
+        }
+    }
+
+    public mutating func restoreWorkout(_ libraryId: String) {
+        hidden.remove(libraryId)
+    }
+
+    /// Gives up the user's version of a workout of the plan, a ready-made one or a quick start: the original is back,
+    /// on the days the version was on.
+    public mutating func revertWorkout(_ entry: WorkoutShelf.Entry, planned: PlanPacks) {
+        guard entry.replaces != nil, packs[entry.pack.id] != nil else { return }
+        let copy = entry.pack.id
+        let isRun = entry.libraryId.hasPrefix("run.")
+        let runDay = isRun ? String(entry.libraryId.dropFirst("run.".count)) : nil
+        let originalId = isRun ? Pack.runId : entry.libraryId
+        for (key, ids) in dayPacks where ids.contains(copy) {
+            var next: [String] = []
+            for id in ids {
+                let replacement = id == copy ? (runDay == nil || runDay == key ? originalId : nil) : id
+                if let replacement, !next.contains(replacement) { next.append(replacement) }
+            }
+            setPackIds(next, on: key, planned: planned)
+        }
+        packs[copy] = nil
+    }
+
+    /// The workouts the user took out, to put back.
+    public func removedWorkouts(plan: Plan, planned: PlanPacks) -> [WorkoutShelf.Entry] {
+        library(plan: plan, planned: planned, on: "").filter { hidden.contains($0.libraryId) }
+    }
+
+    private func shelves(of found: [WorkoutShelf.Entry]) -> [WorkoutShelf] {
+        WorkoutShelf.Category.allCases.compactMap { category in
+            let entries = found.filter { $0.category == category }
+            return entries.isEmpty ? nil : WorkoutShelf(category: category, entries: entries)
+        }
+    }
+
+    private func library(plan: Plan, planned: PlanPacks, on dayKey: String) -> [WorkoutShelf.Entry] {
+        var found: [WorkoutShelf.Entry] = []
         var ids = Set<String>()
-        func add(_ pack: Pack, to category: WorkoutShelf.Category? = nil) {
-            if ids.insert(pack.id).inserted { found.append((category ?? pack.shelf, pack)) }
+        func add(_ pack: Pack, libraryId: String? = nil, to category: WorkoutShelf.Category? = nil,
+                 isBuiltIn: Bool = true) {
+            let libraryId = libraryId ?? pack.id
+            if ids.insert(libraryId).inserted {
+                found.append(WorkoutShelf.Entry(pack: pack, category: category ?? pack.shelf, libraryId: libraryId,
+                                                isBuiltIn: isBuiltIn))
+            }
         }
 
         for day in plan.days {
             guard var list = dayList(day, planned: planned) else { continue }
+            let libraryId = list.id
             if day.key == dayKey { list.id = Pack.mainId }
             let headline = day.focus.components(separatedBy: " · ")[0]
             if list.name != headline { list.note = headline }
-            add(list)
+            add(list, libraryId: libraryId)
         }
         for ready in ReadyWorkout.all(plan: plan) { add(ready.pack, to: ready.category) }
         for key in planned.days {
             guard var run = planned.runs[key] else { continue }
-            if key != dayKey { run.id = Pack.runId(of: key) }
-            add(run)
+            let libraryId = Pack.runId(of: key)
+            if key != dayKey { run.id = libraryId }
+            add(run, libraryId: libraryId)
         }
         for pack in planned.days.flatMap({ planned.shelf(on: $0) }) { add(pack) }
 
-        // The user's copy of one of these takes its place, on the same shelf.
+        // The user's copy of one of these takes its place, on the shelf it chose or the same one.
         for pack in packs.values.sorted(by: { $0.name < $1.name }) {
-            if let at = found.firstIndex(where: {
-                $0.pack.name == pack.name && $0.pack.kind == pack.kind && !$0.pack.isMain
+            func free(_ entry: WorkoutShelf.Entry) -> Bool {
+                entry.replaces == nil && packs[entry.pack.id] == nil && !entry.pack.isMain
+            }
+            let named = pack.basedOn.flatMap { id in found.firstIndex { $0.libraryId == id && free($0) } }
+            if let at = named ?? found.firstIndex(where: {
+                free($0) && $0.pack.name == pack.name && $0.pack.kind == pack.kind
             }) {
+                found[at].category = pack.category ?? found[at].category
+                found[at].replaces = found[at].pack
                 found[at].pack = pack
             } else {
-                add(pack)
+                add(pack, isBuiltIn: false)
             }
         }
         for pack in Pack.starters { add(pack) }
         for activity in CardioActivity.allCases {
             add(Pack(id: "quick-\(activity.rawValue)", name: activity.name, kind: .cardio, activity: activity))
         }
-
-        return WorkoutShelf.Category.allCases.compactMap { category in
-            let packs = found.filter { $0.category == category }.map(\.pack)
-            return packs.isEmpty ? nil : WorkoutShelf(category: category, packs: packs)
-        }
+        return found
     }
 }

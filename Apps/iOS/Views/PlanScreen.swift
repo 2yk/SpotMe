@@ -68,10 +68,20 @@ struct PlanScreen: View {
             } message: {
                 Text("Names, prescriptions, added or removed exercises, each day's workouts and the order of the days go back to the plan. Workouts you built and your history are kept.")
             }
+            .onAppear(perform: takeFocus)
+            .onChange(of: today.planFocus) { takeFocus() }
             #if DEBUG
             .task { script(day: day) }
             #endif
         }
+    }
+
+    /// Packs' "Edit in Plan": show that day.
+    private func takeFocus() {
+        guard let key = today.planFocus else { return }
+        dayKey = key
+        editing = false
+        today.planFocus = nil
     }
 
     // MARK: A day
