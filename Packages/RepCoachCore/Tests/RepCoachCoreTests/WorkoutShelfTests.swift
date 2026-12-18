@@ -232,6 +232,58 @@ final class WorkoutShelfTests: XCTestCase {
         XCTAssertEqual(names(edits)["Push Pull Legs"], ["Pull", "Legs", "Leg day"])
     }
 
+    func testTheUsersVersionOfAQuickStartOrAStarterTakesItsPlace() throws {
+        var edits = PlanEdits()
+        for libraryId in ["quick-elliptical", "starter-core"] {
+            var copy = try XCTUnwrap(entries(edits).first { $0.libraryId == libraryId }).pack
+            copy.id = ""
+            copy.name = "Mine \(libraryId)"
+            copy.basedOn = libraryId
+            let id = edits.savePack(copy, planned: planned)
+            edits.addPack(id, to: "tuesday", planned: planned)
+
+            let all = entries(edits)
+            let edited = try XCTUnwrap(all.first { $0.libraryId == libraryId })
+            XCTAssertEqual(edited.pack.id, id)
+            XCTAssertNotNil(edited.replaces)
+            XCTAssertEqual(all.filter { $0.pack.id == id }.count, 1, "The version is listed once")
+
+            edits.revertWorkout(edited, planned: planned)
+
+            XCTAssertNil(edits.packs[id])
+            XCTAssertNil(entries(edits).first { $0.libraryId == libraryId }?.replaces)
+            // Neither can be on a day, so the version just comes off it.
+            XCTAssertNil(edits.dayPacks["tuesday"], "Nothing left over on the day")
+        }
+    }
+
+    func testAPackOfHisOwnNamedLikeAQuickStartOrADaysListIsHis() throws {
+        var edits = PlanEdits()
+        edits.packs["pack-elliptical"] = Pack(id: "pack-elliptical", name: "Elliptical", kind: .cardio,
+                                              activity: .elliptical, goalMinutes: 20)
+        edits.packs["pack-legs"] = Pack(id: "pack-legs", name: "Legs & Glutes", kind: .strength, items: [])
+
+        for day in ["monday", "tuesday"] {
+            let all = entries(edits, on: day)
+            XCTAssertEqual(all.first { $0.libraryId == "pack-elliptical" }?.isBuiltIn, false)
+            XCTAssertNil(all.first { $0.libraryId == "quick-elliptical" }?.replaces)
+            XCTAssertEqual(all.first { $0.libraryId == "pack-legs" }?.isBuiltIn, false, day)
+            XCTAssertNil(all.first { $0.libraryId == "day.tuesday" }?.replaces, day)
+        }
+    }
+
+    func testAMoveHardOnTheLowerBackLeavesTheReadyOnesWhenThePlanDropsIt() throws {
+        let database = try XCTUnwrap(ExerciseDatabase.shared)
+        let day = try XCTUnwrap(gym.days.first { $0.items.contains { $0.exerciseId == "hack-squat" } })
+        XCTAssertGreaterThan(database.exercise(id: "hack-squat")?.injury["lowerBack"] ?? 0, 1)
+        var edits = PlanEdits()
+        edits.remove("hack-squat", from: day)
+
+        let ids = ReadyWorkout.all(plan: edits.applied(to: gym)).flatMap { $0.pack.items ?? [] }.map(\.exerciseId)
+
+        XCTAssertFalse(ids.contains("hack-squat"))
+    }
+
     func testEditsWithoutRemovedWorkoutsStillDecode() throws {
         let old = #"{"days":{},"custom":{},"schedule":{},"packs":{},"dayPacks":{}}"#
         let edits = try JSONDecoder().decode(PlanEdits.self, from: Data(old.utf8))

@@ -148,7 +148,8 @@ extension PlanEdits {
     }
 
     /// Gives up the user's version of a workout of the plan, a ready-made one or a quick start: the original is back,
-    /// on the days the version was on.
+    /// on the days the version was on. Only the plan's runs and circuits can be on a day: a ready-made one or a quick
+    /// start isn't, so the version just comes off its days.
     public mutating func revertWorkout(_ entry: WorkoutShelf.Entry, planned: PlanPacks) {
         guard entry.replaces != nil, packs[entry.pack.id] != nil else { return }
         let copy = entry.pack.id
@@ -156,9 +157,11 @@ extension PlanEdits {
         let runDay = isRun ? String(entry.libraryId.dropFirst("run.".count)) : nil
         let originalId = isRun ? Pack.runId : entry.libraryId
         for (key, ids) in dayPacks where ids.contains(copy) {
+            let original = (runDay == nil || runDay == key) && planned.pack(originalId, on: key) != nil
+                ? originalId : nil
             var next: [String] = []
             for id in ids {
-                let replacement = id == copy ? (runDay == nil || runDay == key ? originalId : nil) : id
+                let replacement = id == copy ? original : id
                 if let replacement, !next.contains(replacement) { next.append(replacement) }
             }
             setPackIds(next, on: key, planned: planned)
@@ -206,27 +209,39 @@ extension PlanEdits {
             add(run, libraryId: libraryId)
         }
         for pack in planned.days.flatMap({ planned.shelf(on: $0) }) { add(pack) }
-
-        // The user's copy of one of these takes its place, on the shelf it chose or the same one.
-        for pack in packs.values.sorted(by: { $0.name < $1.name }) {
-            func free(_ entry: WorkoutShelf.Entry) -> Bool {
-                entry.replaces == nil && packs[entry.pack.id] == nil && !entry.pack.isMain
-            }
-            let named = pack.basedOn.flatMap { id in found.firstIndex { $0.libraryId == id && free($0) } }
-            if let at = named ?? found.firstIndex(where: {
-                free($0) && $0.pack.name == pack.name && $0.pack.kind == pack.kind
-            }) {
-                found[at].category = pack.category ?? found[at].category
-                found[at].replaces = found[at].pack
-                found[at].pack = pack
-            } else {
-                add(pack, isBuiltIn: false)
-            }
-        }
+        // The user's own go here, ahead of the starters and quick starts.
+        let ownAt = found.count
         for pack in Pack.starters { add(pack) }
         for activity in CardioActivity.allCases {
             add(Pack(id: "quick-\(activity.rawValue)", name: activity.name, kind: .cardio, activity: activity))
         }
+
+        // The user's copy of one of these takes its place, on the shelf it chose or the same one. A day's list is
+        // changed in Plan, so nothing stands in for it. A starter or quick start is only replaced by a copy made
+        // of it: a pack of his own called "Elliptical" is his, not the quick start.
+        var own: [WorkoutShelf.Entry] = []
+        for pack in packs.values.sorted(by: { ($0.name, $0.id) < ($1.name, $1.id) }) {
+            func free(_ entry: WorkoutShelf.Entry) -> Bool {
+                entry.replaces == nil && packs[entry.pack.id] == nil && !entry.pack.isMain
+                    && !entry.libraryId.hasPrefix("day.")
+            }
+            let named = pack.basedOn.flatMap { id in found.firstIndex { $0.libraryId == id && free($0) } }
+            if let at = named ?? found.firstIndex(where: {
+                free($0) && !Self.isQuick($0.libraryId) && $0.pack.name == pack.name && $0.pack.kind == pack.kind
+            }) {
+                found[at].category = pack.category ?? found[at].category
+                found[at].replaces = found[at].pack
+                found[at].pack = pack
+            } else if ids.insert(pack.id).inserted {
+                own.append(WorkoutShelf.Entry(pack: pack, category: pack.shelf, libraryId: pack.id, isBuiltIn: false))
+            }
+        }
+        found.insert(contentsOf: own, at: ownAt)
         return found
+    }
+
+    /// A starter circuit or a quick start of a cardio activity.
+    private static func isQuick(_ libraryId: String) -> Bool {
+        libraryId.hasPrefix("starter-") || libraryId.hasPrefix("quick-")
     }
 }

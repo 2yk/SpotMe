@@ -174,7 +174,11 @@ struct PacksScreen: View {
     private func draft(for entry: WorkoutShelf.Entry) -> Editing {
         var pack = entry.pack
         let runDay = entry.libraryId.hasPrefix("run.") ? String(entry.libraryId.dropFirst("run.".count)) : nil
-        guard entry.isBuiltIn, entry.replaces == nil else { return Editing(pack: pack, dayKey: nil) }
+        guard entry.isBuiltIn, entry.replaces == nil else {
+            // A version made before `basedOn` was found by its name; it keeps its place once renamed too.
+            if entry.replaces != nil, pack.basedOn == nil { pack.basedOn = entry.libraryId }
+            return Editing(pack: pack, dayKey: nil)
+        }
         pack.basedOn = entry.libraryId
         pack.category = entry.category
         if let runDay {

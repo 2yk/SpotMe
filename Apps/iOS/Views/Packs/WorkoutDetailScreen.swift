@@ -153,7 +153,7 @@ struct WorkoutDetailScreen: View {
             DepthSection(title: "Parts") {
                 ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
                     HStack {
-                        Text(Self.name(of: part)).font(PhoneFont.body).foregroundStyle(.white)
+                        Text(Self.name(of: part, reps: runs.reps)).font(PhoneFont.body).foregroundStyle(.white)
                         Spacer()
                         Text(Self.amount(of: part)).font(PhoneFont.sub).foregroundStyle(Theme.text2).monospacedDigit()
                     }
@@ -162,7 +162,9 @@ struct WorkoutDetailScreen: View {
                     if index < parts.count - 1 { DepthDivider(inset: 16) }
                 }
             }
-            if let target = runs.target ?? runs.kmh.map({ "\(Format.weight($0)) km/h" }) {
+            if let target = runs.target ?? runs.kmh.map({ kmh in
+                "\(Format.weight(kmh))\(runs.maxKmh.map { "–\(Format.weight($0))" } ?? "") km/h"
+            }) {
                 Text("Hold \(target)").font(PhoneFont.foot).foregroundStyle(Theme.text3).padding(.leading, 6)
             }
         } else {
@@ -215,10 +217,11 @@ struct WorkoutDetailScreen: View {
         return titles.isEmpty ? "Not on a day. Start it from All workouts on the watch." : "On " + titles.joined(separator: ", ")
     }
 
-    private static func name(of part: RunPart) -> String {
+    /// A run of one stretch has no number: "Run", not "Run 1".
+    private static func name(of part: RunPart, reps: Int) -> String {
         switch part.kind {
         case .warmUp: "Warm up"
-        case .run: part.rep > 0 ? "Run \(part.rep)" : "Run"
+        case .run: reps > 1 ? "Run \(part.rep)" : "Run"
         case .walk: "Walk"
         case .coolDown: "Cool down"
         }
